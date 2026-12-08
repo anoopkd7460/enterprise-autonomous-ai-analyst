@@ -1,12 +1,13 @@
 
-"""
-Document Agent with optional source-aware Advanced RAG.
-
-Phase 12, Task 6:
-Preserve source document metadata for retrieved evidence.
-"""
+"""Document analysis with source-aware retrieval."""
 
 import os
+from collections.abc import Collection
+
+from app.auth.resource_service import ResourceAccessDenied
+from app.rag.authorized_collection import normalize_document_ids
+from app.rag.vector_store import retrieve_authorized_chunks
+from app.rag.hybrid_retriever import retrieve_authorized_hybrid_chunks
 from dataclasses import dataclass, field
 
 from app.rag.loaders import load_document
@@ -14,7 +15,6 @@ from app.rag.chunking import chunk_text
 from app.rag.vector_store import (
     add_chunks,
     is_source_indexed,
-    retrieve_relevant_chunks,
 )
 from app.rag.bm25_retriever import RetrievedChunk
 from app.llm.client import chat
@@ -48,7 +48,6 @@ class DocumentAgentResult:
     retrieved_chunks: list[str]
     answer: str
 
-    # Added in Phase 12.
     # Default preserves the existing three-argument API.
     source_chunks: list[RetrievedChunk] = field(
         default_factory=list
@@ -67,33 +66,58 @@ def is_advanced_rag_enabled() -> bool:
 def _retrieve_with_sources(
     question: str,
     top_k: int = 4,
+    *,
+    allowed_document_ids: Collection[str] | None = None,
 ) -> tuple[list[str], list[RetrievedChunk]]:
-    """
-    Return:
-        (plain_text_chunks, source_aware_chunks)
+    """Retrieve evidence using mandatory authorization."""
 
-    The original dense path preserves its behavior.
-    Only Advanced RAG supplies trusted source metadata.
-    """
+    return _retrieve_authorized_with_sources(
+        question,
+        allowed_document_ids,
+        top_k=top_k,
+    )
 
-    if top_k < 1:
-        raise ValueError("top_k must be positive")
+
+def _retrieve_authorized_with_sources(
+    question: str,
+    allowed_document_ids: Collection[str] | None,
+    top_k: int = 4,
+) -> tuple[list[str], list[RetrievedChunk]]:
+    """Retrieve document evidence within authorized resources."""
+
+    allowed = normalize_document_ids(
+        allowed_document_ids
+    )
+
+    if type(top_k) is not int or not 1 <= top_k <= 100:
+        raise ValueError("Invalid retrieval limit")
+
+    if not allowed:
+        return [], []
 
     if not is_advanced_rag_enabled():
         return (
-            retrieve_relevant_chunks(question, top_k=top_k),
+            retrieve_authorized_chunks(
+                question,
+                allowed,
+                top_k=top_k,
+            ),
             [],
         )
 
     try:
-        from app.rag.hybrid_retriever import (
-            retrieve_hybrid_chunks,
-        )
         from app.rag.reranker import rerank_chunks
 
-        candidates = retrieve_hybrid_chunks(
+        retrieval_k = min(
+            max(top_k * 3, 10),
+            100,
+        )
+
+        candidates = retrieve_authorized_hybrid_chunks(
             question,
-            top_k=max(top_k * 3, 10),
+            allowed,
+            top_k=retrieval_k,
+            candidate_k=max(retrieval_k, 10),
         )
 
         if not candidates:
@@ -105,27 +129,59 @@ def _retrieve_with_sources(
             top_k=top_k,
         )
 
-        logger.info(
-            "Advanced RAG retrieved %d source-aware chunks.",
-            len(ranked),
-        )
+        candidate_by_id = {
+            chunk.chunk_id: chunk
+            for chunk in candidates
+        }
+
+        verified = []
+        seen = set()
+
+        for chunk in ranked:
+            original = candidate_by_id.get(
+                chunk.chunk_id
+            )
+
+            if original is None:
+                raise ResourceAccessDenied(
+                    "Unexpected document evidence"
+                )
+
+            if (
+                original.text != chunk.text
+                or original.source != chunk.source
+            ):
+                raise ResourceAccessDenied(
+                    "Document evidence was modified"
+                )
+
+            if chunk.chunk_id not in seen:
+                verified.append(original)
+                seen.add(chunk.chunk_id)
+
+        verified = verified[:top_k]
 
         return (
-            [chunk.text for chunk in ranked],
-            ranked,
+            [chunk.text for chunk in verified],
+            verified,
         )
+
+    except ResourceAccessDenied:
+        raise
 
     except Exception as exc:
         logger.warning(
-            "Advanced RAG failed (%s). "
-            "Falling back to dense retrieval.",
+            "Authorized hybrid retrieval failed (%s). "
+            "Using authorized dense retrieval.",
             type(exc).__name__,
         )
 
-        # Dense fallback currently returns text only.
-        # Do not invent IDs or source filenames.
         return (
-            retrieve_relevant_chunks(question, top_k=top_k),
+            retrieve_authorized_chunks(
+                question,
+                allowed,
+                top_k=top_k,
+            ),
             [],
         )
 
@@ -133,16 +189,15 @@ def _retrieve_with_sources(
 def retrieve_document_context(
     question: str,
     top_k: int = 4,
+    *,
+    allowed_document_ids: Collection[str] | None = None,
 ) -> list[str]:
-    """
-    Backward-compatible retrieval function.
-
-    Existing callers still receive plain text.
-    """
+    """Return authorized document excerpts."""
 
     texts, _ = _retrieve_with_sources(
         question,
         top_k=top_k,
+        allowed_document_ids=allowed_document_ids,
     )
 
     return texts
@@ -172,12 +227,17 @@ def index_document(
     )
 
 
-def answer_question(question: str) -> DocumentAgentResult:
+def answer_question(
+    question: str,
+    *,
+    allowed_document_ids: Collection[str] | None = None,
+) -> DocumentAgentResult:
     """Generate an answer while preserving available evidence."""
 
     chunks, source_chunks = _retrieve_with_sources(
         question,
         top_k=4,
+        allowed_document_ids=allowed_document_ids,
     )
 
     if not chunks:
@@ -185,7 +245,7 @@ def answer_question(question: str) -> DocumentAgentResult:
             question=question,
             retrieved_chunks=[],
             answer=(
-                "No indexed documents found "
+                "No accessible document evidence found "
                 "to answer this question."
             ),
             source_chunks=[],
@@ -204,7 +264,6 @@ def answer_question(question: str) -> DocumentAgentResult:
         context = "\n\n---\n\n".join(context_parts)
 
     else:
-        # Original V1 context format.
         context = "\n\n---\n\n".join(chunks)
 
     prompt = (

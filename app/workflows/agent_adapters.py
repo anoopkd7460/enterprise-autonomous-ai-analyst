@@ -1,6 +1,6 @@
 
 """
-Phase 11: Evidence-aware adapters for existing V1 agents.
+Evidence-aware adapters for existing analysis agents.
 
 Purpose:
 - Reuse existing SQL, RAG, and Analytics Agents.
@@ -27,7 +27,7 @@ def validate_sql_evidence(sql_query: str) -> None:
     Reject hardcoded text presented as report,
     reason, cause, or explanation evidence.
 
-    This is a narrow Phase 11 safeguard, not
+    This is a narrow evidence safeguard, not
     a complete SQL syntax/security validator.
     """
 
@@ -57,7 +57,19 @@ def sql_agent_adapter(
     Execute the existing SQL Agent and validate evidence.
     """
 
-    result = sql_answer(state["question"])
+
+    allowed_tables = state.get("allowed_tables")
+
+    if allowed_tables is None:
+        result = sql_answer(
+            state["question"]
+        )
+    else:
+        result = sql_answer(
+            state["question"],
+            allowed_tables=allowed_tables,
+        )
+
 
 
     # Reject fabricated textual evidence before
@@ -112,7 +124,10 @@ def document_agent_adapter(
     Execute RAG and check whether documents were retrieved.
     """
 
-    result = doc_answer(state["question"])
+    result = doc_answer(
+        state["question"],
+        allowed_document_ids=state.get("allowed_document_ids"),
+    )
 
     # An answer without retrieved documents is not
     # sufficient evidence for a document-based claim.
@@ -170,7 +185,7 @@ def analytics_agent_adapter(
 
 
 def get_agent_adapters() -> dict:
-    """Register all available Phase 11 agents."""
+    """Register all available analysis agents."""
 
     return {
         "sql": sql_agent_adapter,

@@ -1,19 +1,7 @@
-"""
-Redis-based response caching.
-
-Redis is treated as an optional infrastructure dependency.
-
-The application must be able to start and operate even when
-Redis is unavailable. Redis connections are therefore created
-lazily when the cache is actually accessed.
-
-For uploaded CSV/Excel datasets, the cache key includes a
-deterministic dataset fingerprint. This prevents an answer
-generated for one dataset from being incorrectly returned
-for another dataset with the same question.
-"""
+"""Optional authorization-scoped Redis response caching."""
 
 import hashlib
+from dataclasses import dataclass
 import json
 
 import pandas as pd
@@ -171,99 +159,177 @@ def _cache_key(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class CacheAuthorizationContext:
+    """Trusted authorization and revision information."""
+
+    user_id: str
+    allowed_tables: frozenset[str]
+    allowed_document_ids: frozenset[str]
+    allowed_dataset_ids: frozenset[str]
+    data_revision: str
+    advanced_workflow: bool = False
+    advanced_rag: bool = False
+
+    def __post_init__(self):
+        if not isinstance(self.user_id, str) or not self.user_id.strip():
+            raise ValueError("Authenticated user ID is required")
+
+        if (
+            not isinstance(self.data_revision, str)
+            or not self.data_revision.strip()
+        ):
+            raise ValueError("Data revision is required")
+
+        for permissions in (
+            self.allowed_tables,
+            self.allowed_document_ids,
+            self.allowed_dataset_ids,
+        ):
+            if not isinstance(permissions, frozenset):
+                raise ValueError("Immutable permissions are required")
+
+            if any(
+                not isinstance(value, str) or not value.strip()
+                for value in permissions
+            ):
+                raise ValueError("Invalid cache permission identifier")
+
+        if type(self.advanced_workflow) is not bool:
+            raise ValueError("Invalid workflow configuration")
+
+        if type(self.advanced_rag) is not bool:
+            raise ValueError("Invalid retrieval configuration")
+
+
+def _authorized_cache_key(
+    question: str,
+    authorization: CacheAuthorizationContext,
+) -> str:
+    """Generate a versioned, authorization-scoped cache key."""
+
+    if not isinstance(authorization, CacheAuthorizationContext):
+        raise ValueError("Cache authorization context is required")
+
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("A cache question is required")
+
+    payload = {
+        "user_id": authorization.user_id,
+        "allowed_tables": sorted(
+            authorization.allowed_tables
+        ),
+        "allowed_document_ids": sorted(
+            authorization.allowed_document_ids
+        ),
+        "allowed_dataset_ids": sorted(
+            authorization.allowed_dataset_ids
+        ),
+        "data_revision": authorization.data_revision,
+        "advanced_workflow": authorization.advanced_workflow,
+        "advanced_rag": authorization.advanced_rag,
+        "question": question,
+    }
+
+    encoded = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    return (
+        "analyst:authorized:v1:"
+        + hashlib.sha256(encoded).hexdigest()
+    )
+
+
 def get_cached_answer(
     question: str,
     dataframe=None,
+    *,
+    authorization: CacheAuthorizationContext | None = None,
 ) -> str | None:
-    """
-    Retrieve an answer from Redis.
+    """Read a cached answer only within an explicit trusted scope."""
 
-    Returns:
-        Cached answer if available.
-        None when Redis is disabled, unavailable,
-        or no cached answer exists.
-    """
-
-    client = _get_redis_client()
-
-    if client is None:
+    if authorization is None or dataframe is not None:
         return None
 
     try:
-        dataset_hash = _dataset_hash(
-            dataframe
+        key = _authorized_cache_key(
+            question,
+            authorization,
         )
 
-        cached = client.get(
-            _cache_key(
-                question,
-                dataset_hash,
-            )
-        )
+        client = _get_redis_client()
 
-        if cached:
-            logger.info(
-                "Cache hit - returning cached answer."
-            )
+        if client is None:
+            return None
 
-            return json.loads(
-                cached
-            )["answer"]
+        cached = client.get(key)
 
-        logger.info(
-            "Cache miss - no cached answer found."
-        )
+        if not cached:
+            return None
+
+        payload = json.loads(cached)
+
+        if not isinstance(payload, dict):
+            return None
+
+        answer = payload.get("answer")
+
+        if not isinstance(answer, str) or not answer.strip():
+            return None
+
+        logger.info("Authorized response cache hit")
+
+        return answer
 
     except Exception as exc:
         logger.warning(
             "Cache read failed: %s",
-            exc,
+            type(exc).__name__,
         )
 
-    return None
+        return None
 
 
 def set_cached_answer(
     question: str,
     answer: str,
     dataframe=None,
+    *,
+    authorization: CacheAuthorizationContext | None = None,
 ) -> None:
-    """
-    Store an answer in Redis.
+    """Store an answer only within an explicit trusted scope."""
 
-    Cache failures never interrupt the main
-    application workflow.
-    """
+    if authorization is None or dataframe is not None:
+        return
 
-    client = _get_redis_client()
-
-    if client is None:
+    if not isinstance(answer, str) or not answer.strip():
         return
 
     try:
-        dataset_hash = _dataset_hash(
-            dataframe
+        key = _authorized_cache_key(
+            question,
+            authorization,
         )
+
+        client = _get_redis_client()
+
+        if client is None:
+            return
 
         client.setex(
-            _cache_key(
-                question,
-                dataset_hash,
-            ),
+            key,
             CACHE_TTL_SECONDS,
-            json.dumps(
-                {
-                    "answer": answer
-                }
-            ),
+            json.dumps({"answer": answer}),
         )
 
-        logger.info(
-            "Answer cached successfully."
-        )
+        logger.info("Authorized response cached")
 
     except Exception as exc:
         logger.warning(
             "Cache write failed: %s",
-            exc,
+            type(exc).__name__,
         )

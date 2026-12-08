@@ -8,7 +8,7 @@ import re
 
 from functools import lru_cache
 
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, NotRequired
 
 from langgraph.graph import END, StateGraph
 
@@ -16,10 +16,6 @@ from app.agents.data_analyst_agent import analyze_dataset
 from app.agents.document_agent import answer_question as doc_answer
 from app.agents.sql_agent import answer_question as sql_answer
 from app.llm.client import chat
-from app.services.cache_service import (
-    get_cached_answer,
-    set_cached_answer,
-)
 from app.utils.logger import get_logger, log_execution_time
 
 
@@ -28,9 +24,9 @@ logger = get_logger(__name__)
 
 def is_advanced_workflow_enabled() -> bool:
     """
-    Check whether the Phase 11 workflow is enabled.
+    Check whether the advanced workflow is enabled.
 
-    Default: disabled to protect Portfolio V1.
+    Disabled by default.
     """
     return os.getenv(
         "ADVANCED_WORKFLOW_ENABLED", "false"
@@ -79,6 +75,8 @@ class PlannerState(TypedDict):
     doc_result: dict | None
     analytics_result: dict | None
     final_answer: str
+    allowed_tables: NotRequired[frozenset[str] | None]
+    allowed_document_ids: NotRequired[frozenset[str] | None]
 
 
 def route_question(state: PlannerState) -> PlannerState:
@@ -306,21 +304,27 @@ User question:
     return state
 
 
+
 def call_sql_agent(
     state: PlannerState,
 ) -> PlannerState:
-    """
-    Execute the SQL Agent.
-    """
+    """Execute SQL analysis with request-specific permissions."""
 
     with log_execution_time(
         logger,
         "SQL Agent",
     ):
+        allowed_tables = state.get("allowed_tables")
 
-        result = sql_answer(
-            state["question"]
-        )
+        if allowed_tables is None:
+            result = sql_answer(
+                state["question"]
+            )
+        else:
+            result = sql_answer(
+                state["question"],
+                allowed_tables=allowed_tables,
+            )
 
         state["sql_result"] = {
             "explanation": result.explanation,
@@ -343,7 +347,8 @@ def call_document_agent(
     ):
 
         result = doc_answer(
-            state["question"]
+            state["question"],
+            allowed_document_ids=state.get("allowed_document_ids"),
         )
 
         state["doc_result"] = {
@@ -578,9 +583,14 @@ def get_advanced_graph():
     return build_advanced_graph(get_agent_adapters())
 
 
-def run_advanced_workflow(question: str, dataframe=None) -> dict:
+def run_advanced_workflow(
+    question: str,
+    dataframe=None,
+    allowed_tables: frozenset[str] | None = None,
+    allowed_document_ids: frozenset[str] | None = None,
+) -> dict:
     """
-    Run the Phase 11 advanced workflow.
+    Run the advanced workflow.
 
     Before executing agents, check whether an
     explicitly mentioned quarter lacks a year.
@@ -634,6 +644,8 @@ def run_advanced_workflow(question: str, dataframe=None) -> dict:
         "sql_result": None,
         "doc_result": None,
         "analytics_result": None,
+        "allowed_tables": allowed_tables,
+        "allowed_document_ids": allowed_document_ids,
         "final_answer": "",
     }
 
@@ -644,7 +656,12 @@ def run_advanced_workflow(question: str, dataframe=None) -> dict:
     return get_advanced_graph().invoke(routed_state)
 
 
-def analyze_with_details(question: str,dataframe=None,) -> dict:
+def analyze_with_details(
+    question: str,
+    dataframe=None,
+    allowed_tables: frozenset[str] | None = None,
+    allowed_document_ids: frozenset[str] | None = None,
+) -> dict:
     """
     Run the Planner workflow and return the complete result.
 
@@ -657,11 +674,20 @@ def analyze_with_details(question: str,dataframe=None,) -> dict:
     """
     if is_advanced_workflow_enabled():
         logger.info(
-            "Phase 11 advanced workflow enabled."
+            "Advanced workflow enabled."
         )
+        authorization = {}
+
+        if allowed_tables is not None:
+            authorization["allowed_tables"] = allowed_tables
+
+        if allowed_document_ids is not None:
+            authorization["allowed_document_ids"] = allowed_document_ids
+
         return run_advanced_workflow(
             question,
             dataframe=dataframe,
+            **authorization,
         )
 
     logger.info("Running detailed analysis workflow.")
@@ -674,58 +700,34 @@ def analyze_with_details(question: str,dataframe=None,) -> dict:
             "sql_result": None,
             "doc_result": None,
             "analytics_result": None,
+            "allowed_tables": allowed_tables,
+            "allowed_document_ids": allowed_document_ids,
             "final_answer": "",
         }
     )
 
     return result
 
-def answer_question(question: str,dataframe=None,) -> str:
-    """
-    Main entry point for the Planner workflow.
+def answer_question(
+    question: str,
+    dataframe=None,
+    allowed_tables: frozenset[str] | None = None,
+    allowed_document_ids: frozenset[str] | None = None,
+) -> str:
+    """Return an analysis using explicit authorization context."""
 
-    Checks the dataset-aware cache first, then runs
-    the LangGraph workflow when no cached answer exists.
-    """
+    from app.security.sql_policy import SQLPolicyError
 
-
-    if is_advanced_workflow_enabled():
-        logger.info(
-            "Running Phase 11 without response cache."
+    if allowed_tables is None:
+        raise SQLPolicyError(
+            "Authorization context is required"
         )
 
-        result = run_advanced_workflow(
-            question,
-            dataframe=dataframe,
-        )
-
-        return result["final_answer"]
-
-    cached = get_cached_answer(question,dataframe=dataframe,)
-
-    if cached:
-        logger.info("Planner cache hit.")
-        return cached
-
-    logger.info(
-        "Planner cache miss. "
-        "Starting LangGraph workflow."
+    result = analyze_with_details(
+        question,
+        dataframe=dataframe,
+        allowed_tables=allowed_tables,
+        allowed_document_ids=allowed_document_ids,
     )
 
-    result = planner_graph.invoke(
-        {
-            "question": question,
-            "route": "",
-            "dataframe": dataframe,
-            "sql_result": None,
-            "doc_result": None,
-            "analytics_result": None,
-            "final_answer": "",
-        }
-    )
-
-    answer = result["final_answer"]
-
-    set_cached_answer(question,answer,dataframe=dataframe,)
-
-    return answer
+    return result["final_answer"]

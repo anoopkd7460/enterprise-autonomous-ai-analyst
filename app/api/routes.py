@@ -9,6 +9,8 @@ import json
 
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Annotated
+from fastapi import Depends
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from plotly.utils import PlotlyJSONEncoder
@@ -28,8 +30,33 @@ from app.core.exceptions import (
 from app.utils.logger import get_logger
 from app.workflows.graph import analyze_with_details
 
+from app.auth.models import User
+from sqlalchemy.orm import Session
+from app.auth.auth_db import get_auth_session
+from app.api.schemas import DocumentUploadResponse
+from app.services.document_service import (
+    MAX_DOCUMENT_BYTES,
+    DocumentIngestionError,
+    DocumentValidationError,
+    ingest_document,
+    validate_document_filename,
+)
+from app.security.sql_policy import SQLPolicyError
+from app.auth.sql_dependencies import get_allowed_sql_tables
+from app.auth.resource_dependencies import get_allowed_document_ids
+from app.auth.resource_service import ResourceAccessDenied
+from app.auth.permissions import (
+    Permission, require_permission,
+)
+
 
 logger = get_logger(__name__)
+
+
+MAX_DATASET_BYTES = 10 * 1024 * 1024
+MAX_DATASET_ROWS = 100_000
+MAX_DATASET_COLUMNS = 100
+MAX_DATASET_CELLS = 2_000_000
 
 
 router = APIRouter(
@@ -58,6 +85,16 @@ def health_check() -> HealthResponse:
 def analyze(
     question: str = Form(..., min_length=3),
     file: UploadFile | None = File(None),
+    current_user: Annotated[
+        User,
+        Depends(
+            require_permission(
+                Permission.RUN_ANALYSIS
+            )
+        ),
+    ] = None,
+    allowed_tables: frozenset[str] = Depends(get_allowed_sql_tables),
+    allowed_document_ids: frozenset[str] = Depends(get_allowed_document_ids),
 ) -> AnalyzeResponse:
     """
     Analyze a business question.
@@ -70,10 +107,12 @@ def analyze(
     temporary_file = None
 
     try:
+
         logger.info(
-            "Received analysis request: %s",
-            question,
+            "Authenticated analysis request from user_id=%s",
+            current_user.id,
         )
+
 
         dataframe = None
         dataset_metadata = None
@@ -95,23 +134,66 @@ def analyze(
                 )
 
             logger.info(
-                "Dataset upload received: %s",
-                filename,
+                "Dataset upload received"
             )
 
-            temporary_file = NamedTemporaryFile(
+            total_bytes = 0
+
+            with NamedTemporaryFile(
                 delete=False,
                 suffix=extension,
-            )
+            ) as temporary_file:
 
-            content = file.file.read()
+                while True:
+                    block = file.file.read(64 * 1024)
 
-            temporary_file.write(content)
-            temporary_file.close()
+                    if not block:
+                        break
 
-            dataframe = load_dataset(
-                temporary_file.name
-            )
+                    total_bytes += len(block)
+
+                    if total_bytes > MAX_DATASET_BYTES:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="Dataset exceeds the permitted upload size.",
+                        )
+
+                    temporary_file.write(block)
+
+            if total_bytes == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Uploaded dataset is empty.",
+                )
+
+            try:
+                dataframe = load_dataset(
+                    temporary_file.name
+                )
+
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Uploaded dataset could not be parsed.",
+                ) from exc
+
+            rows, columns = dataframe.shape
+
+            if dataframe.empty:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Uploaded dataset contains no records.",
+                )
+
+            if (
+                rows > MAX_DATASET_ROWS
+                or columns > MAX_DATASET_COLUMNS
+                or rows * columns > MAX_DATASET_CELLS
+            ):
+                raise HTTPException(
+                    status_code=413,
+                    detail="Dataset exceeds the permitted dimensions.",
+                )
 
             logger.info(
                 "Uploaded dataset loaded: rows=%d columns=%d",
@@ -138,6 +220,8 @@ def analyze(
         result = analyze_with_details(
             question,
             dataframe=dataframe,
+            allowed_tables=allowed_tables,
+            allowed_document_ids=allowed_document_ids,
         )
 
         answer = result["final_answer"]
@@ -182,6 +266,28 @@ def analyze(
         )
 
     # Expected HTTP errors
+
+    except ResourceAccessDenied as exc:
+        logger.warning(
+            "Document request rejected by authorization policy"
+        )
+
+        raise HTTPException(
+            status_code=403,
+            detail="The requested resource access is not permitted.",
+        ) from exc
+
+    except SQLPolicyError as exc:
+        logger.warning(
+            "SQL request rejected by security policy"
+        )
+
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "The requested SQL analysis is not permitted."
+            ),
+        ) from exc
 
     except HTTPException:
         raise
@@ -268,4 +374,105 @@ def analyze(
                 logger.warning(
                     "Failed to remove temporary file: %s",
                     temporary_file.name,
+                )
+
+
+@router.post(
+    "/documents",
+    response_model=DocumentUploadResponse,
+    status_code=201,
+)
+def upload_document(
+    current_user: Annotated[
+        User,
+        Depends(
+            require_permission(
+                Permission.RUN_ANALYSIS
+            )
+        ),
+    ],
+    session: Annotated[
+        Session,
+        Depends(get_auth_session),
+    ],
+    file: UploadFile = File(...),
+) -> DocumentUploadResponse:
+    """Upload and index an authenticated user's document."""
+
+    temporary_path = None
+
+    try:
+        filename = validate_document_filename(
+            file.filename or ""
+        )
+
+        extension = Path(filename).suffix.lower()
+
+        total_bytes = 0
+
+        with NamedTemporaryFile(
+            delete=False,
+            suffix=extension,
+        ) as temporary_file:
+
+            temporary_path = Path(
+                temporary_file.name
+            )
+
+            while True:
+                block = file.file.read(
+                    64 * 1024
+                )
+
+                if not block:
+                    break
+
+                total_bytes += len(block)
+
+                if total_bytes > MAX_DOCUMENT_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Document exceeds the permitted upload size.",
+                    )
+
+                temporary_file.write(block)
+
+        result = ingest_document(
+            session,
+            current_user,
+            str(temporary_path),
+            filename,
+        )
+
+        return DocumentUploadResponse(
+            **result
+        )
+
+    except ResourceAccessDenied as exc:
+        raise HTTPException(
+            status_code=403,
+            detail="Document ingestion is not permitted.",
+        ) from exc
+
+    except DocumentValidationError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    except DocumentIngestionError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to index the document.",
+        ) from exc
+
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(
+                    missing_ok=True
+                )
+            except OSError:
+                logger.warning(
+                    "Document temporary-file cleanup failed."
                 )

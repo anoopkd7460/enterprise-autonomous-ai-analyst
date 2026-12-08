@@ -142,3 +142,58 @@ def retrieve_hybrid_chunks(
         question=question,
         top_k=top_k,
     )
+
+
+def retrieve_authorized_hybrid_chunks(
+    question: str,
+    allowed_document_ids,
+    top_k: int = 4,
+    candidate_k: int = 10,
+    *,
+    target_collection=None,
+):
+    """Perform hybrid retrieval within authorized documents."""
+
+    from app.rag.authorized_collection import (
+        AuthorizedCollection,
+        normalize_document_ids,
+    )
+
+    allowed = normalize_document_ids(
+        allowed_document_ids
+    )
+
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("A retrieval question is required")
+
+    if type(top_k) is not int or not 1 <= top_k <= 100:
+        raise ValueError("Invalid retrieval limit")
+
+    if (
+        type(candidate_k) is not int
+        or not top_k <= candidate_k <= 500
+    ):
+        raise ValueError("Invalid candidate limit")
+
+    if not allowed:
+        return []
+
+    if target_collection is None:
+        from app.rag.vector_store import collection
+
+        target_collection = collection
+
+    authorized_collection = AuthorizedCollection(
+        target_collection,
+        allowed,
+    )
+
+    retriever = HybridRetriever(
+        authorized_collection
+    )
+
+    return retriever.retrieve(
+        question,
+        top_k=top_k,
+        candidate_k=candidate_k,
+    )

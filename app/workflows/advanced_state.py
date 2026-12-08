@@ -1,5 +1,5 @@
 
-"""Phase 11: Shared state for advanced agent orchestration."""
+"""Shared state for advanced agent orchestration."""
 
 from typing import Literal, TypedDict
 
@@ -44,6 +44,8 @@ class AdvancedPlannerState(TypedDict, total=False):
     sql_result: dict | None
     doc_result: dict | None
     analytics_result: dict | None
+    allowed_tables: frozenset[str] | None
+    allowed_document_ids: frozenset[str] | None
 
     # Final output
     final_answer: str

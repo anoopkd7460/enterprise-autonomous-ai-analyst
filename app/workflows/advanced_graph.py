@@ -1,5 +1,5 @@
 
-"""Phase 11: Advanced supervisor workflow using LangGraph."""
+"""Advanced supervisor workflow using LangGraph."""
 
 from collections.abc import Callable
 from typing import Any
@@ -16,7 +16,8 @@ from app.workflows.advanced_state import (
 from app.workflows.evidence_synthesis import (
     synthesize_advanced_answer,
 )
-
+from app.security.sql_policy import SQLPolicyError
+from app.auth.resource_service import ResourceAccessDenied
 
 # Each adapter receives the workflow state and returns a result.
 AgentFunction = Callable[[AdvancedPlannerState], dict[str, Any]]
@@ -122,8 +123,10 @@ def build_advanced_graph(
                 agent_name,
             ]
 
+        except (SQLPolicyError, ResourceAccessDenied):
+            # Never suppress authorization failures.
+            raise
         except Exception:
-            # Do not expose exception details to the user.
             updates["failed_steps"] = [
                 *state.get("failed_steps", []),
                 agent_name,

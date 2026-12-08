@@ -5,6 +5,16 @@ import pandas as pd
 from app.services import cache_service
 
 
+def sample_authorization():
+    return cache_service.CacheAuthorizationContext(
+        user_id="test-analyst",
+        allowed_tables=frozenset({"public.sales"}),
+        allowed_document_ids=frozenset(),
+        allowed_dataset_ids=frozenset(),
+        data_revision="test-revision",
+    )
+
+
 def sample_dataframe():
     return pd.DataFrame(
         {
@@ -150,17 +160,21 @@ def test_dataset_hash_none_without_dataset():
     assert result is None
 
 def test_get_cached_answer_when_redis_unavailable(monkeypatch):
+    connection = Mock(return_value=None)
+
     monkeypatch.setattr(
         cache_service,
         "_get_redis_client",
-        lambda: None,
+        connection,
     )
 
     result = cache_service.get_cached_answer(
-        "What are the top products?"
+        "What are the top products?",
+        authorization=sample_authorization(),
     )
 
     assert result is None
+    connection.assert_called_once()
 
 
 def test_set_cached_answer_when_redis_write_fails(monkeypatch):
@@ -179,6 +193,7 @@ def test_set_cached_answer_when_redis_write_fails(monkeypatch):
     cache_service.set_cached_answer(
         "What are the top products?",
         "Laptop generated the highest revenue.",
+        authorization=sample_authorization(),
     )
 
     fake_client.setex.assert_called_once()

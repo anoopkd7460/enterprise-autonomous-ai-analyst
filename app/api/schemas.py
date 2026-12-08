@@ -32,3 +32,12 @@ class HealthResponse(BaseModel):
 
     status: str
     service: str
+
+
+class DocumentUploadResponse(BaseModel):
+    """Response for a successfully indexed document."""
+
+    resource_id: str
+    filename: str
+    chunk_count: int
+    status: str

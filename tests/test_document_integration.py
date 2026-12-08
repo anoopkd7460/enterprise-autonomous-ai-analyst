@@ -1,7 +1,11 @@
 
-"""Phase 12: Document Agent integration tests."""
+"""Document Agent integration tests."""
 
 from unittest.mock import patch
+
+ALLOWED_DOCUMENT_IDS = frozenset({
+    "00000000-0000-4000-8000-000000000010"
+})
 
 from app.agents.document_agent import (
     is_advanced_rag_enabled,
@@ -23,7 +27,7 @@ def test_advanced_rag_disabled_by_default(monkeypatch):
 
 
 def test_original_retrieval_when_disabled(monkeypatch):
-    """V1 dense retrieval must remain unchanged."""
+    """Dense retrieval must preserve authorization."""
 
     monkeypatch.setenv(
         "ADVANCED_RAG_ENABLED",
@@ -31,13 +35,13 @@ def test_original_retrieval_when_disabled(monkeypatch):
     )
 
     with patch(
-        "app.agents.document_agent.retrieve_relevant_chunks",
+        "app.agents.document_agent.retrieve_authorized_chunks",
         return_value=["Original document evidence"],
     ) as dense_mock:
 
         chunks = retrieve_document_context(
             "What caused the decline?"
-        )
+        , allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert chunks == ["Original document evidence"]
     dense_mock.assert_called_once()
@@ -65,7 +69,7 @@ def test_advanced_retrieval_when_enabled(monkeypatch):
     ]
 
     with patch(
-        "app.rag.hybrid_retriever.retrieve_hybrid_chunks",
+        "app.agents.document_agent.retrieve_authorized_hybrid_chunks",
         return_value=candidates,
     ) as hybrid_mock, patch(
         "app.rag.reranker.rerank_chunks",
@@ -78,7 +82,7 @@ def test_advanced_retrieval_when_enabled(monkeypatch):
         chunks = retrieve_document_context(
             "Why did North India sales decline?",
             top_k=2,
-        )
+         allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert chunks == [
         "Q4 marketing spend declined.",
@@ -106,19 +110,19 @@ def test_fallback_when_reranker_fails(monkeypatch):
     ]
 
     with patch(
-        "app.rag.hybrid_retriever.retrieve_hybrid_chunks",
+        "app.agents.document_agent.retrieve_authorized_hybrid_chunks",
         return_value=candidates,
     ), patch(
         "app.rag.reranker.rerank_chunks",
         side_effect=RuntimeError("Simulated failure"),
     ), patch(
-        "app.agents.document_agent.retrieve_relevant_chunks",
+        "app.agents.document_agent.retrieve_authorized_chunks",
         return_value=["Dense fallback evidence"],
     ) as dense_mock:
 
         chunks = retrieve_document_context(
             "Why did sales decline?"
-        )
+        , allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert chunks == ["Dense fallback evidence"]
     dense_mock.assert_called_once()

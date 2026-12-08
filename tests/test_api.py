@@ -40,14 +40,18 @@ def test_health_endpoint():
     )
 
 
-def test_analyze_endpoint(monkeypatch):
+def test_analyze_endpoint(monkeypatch, authenticated_client):
     """
     Test the API without making a real LLM/API call.
     """
+    client = authenticated_client
+
 
     def fake_analyze_with_details(
         question,
         dataframe=None,
+        allowed_tables=None,
+        allowed_document_ids=None,
     ):
         return {
             "final_answer": (
@@ -86,11 +90,13 @@ def test_analyze_endpoint(monkeypatch):
     assert data["chart"] is None
 
 
-def test_analyze_endpoint_validation():
+def test_analyze_endpoint_validation(authenticated_client):
     """
     Question shorter than 3 characters
     should be rejected by FastAPI validation.
     """
+    client = authenticated_client
+
 
     response = client.post(
         "/api/v1/analyze",
@@ -102,11 +108,13 @@ def test_analyze_endpoint_validation():
     assert response.status_code == 422
 
 
-def test_analyze_endpoint_returns_chart(monkeypatch):
+def test_analyze_endpoint_returns_chart(monkeypatch, authenticated_client):
     """
     Verify that the API converts a generated Plotly chart
     into a JSON-compatible response.
     """
+    client = authenticated_client
+
 
     class FakeChart:
         def to_dict(self):
@@ -128,6 +136,8 @@ def test_analyze_endpoint_returns_chart(monkeypatch):
     def fake_analyze_with_details(
         question,
         dataframe=None,
+        allowed_tables=None,
+        allowed_document_ids=None,
     ):
         return {
             "final_answer": "Laptop generated the highest revenue.",
@@ -177,15 +187,19 @@ def test_analyze_endpoint_returns_chart(monkeypatch):
         == "Revenue by Product"
     )
 
-def test_analyze_endpoint_returns_dataset_metadata(monkeypatch):
+def test_analyze_endpoint_returns_dataset_metadata(monkeypatch, authenticated_client):
     """
     Verify that uploaded dataset metadata is returned
     by the analysis API.
     """
+    client = authenticated_client
+
 
     def fake_analyze_with_details(
         question,
         dataframe=None,
+        allowed_tables=None,
+        allowed_document_ids=None,
     ):
         return {
             "final_answer": "Dataset analyzed successfully.",
@@ -234,7 +248,9 @@ def test_analyze_endpoint_returns_dataset_metadata(monkeypatch):
     assert metadata["numeric_columns"] == 2
     assert metadata["missing_values"] == 0
 
-def test_analyze_ai_service_error(monkeypatch):
+def test_analyze_ai_service_error(monkeypatch, authenticated_client):
+    client = authenticated_client
+
     def fake_analyze_with_details(*args, **kwargs):
         raise AIServiceError(
             "LLM service unavailable"
@@ -259,7 +275,9 @@ def test_analyze_ai_service_error(monkeypatch):
         "Please try again later."
     )
 
-def test_analyze_timeout_error(monkeypatch):
+def test_analyze_timeout_error(monkeypatch, authenticated_client):
+    client = authenticated_client
+
     def fake_analyze_with_details(*args, **kwargs):
         raise AnalysisTimeoutError(
             "Analysis exceeded timeout"
@@ -284,10 +302,14 @@ def test_analyze_timeout_error(monkeypatch):
         "Please try again."
     )
 
-def test_analyze_csv_upload_integration(monkeypatch):
+def test_analyze_csv_upload_integration(monkeypatch, authenticated_client):
+    client = authenticated_client
+
     def fake_analyze_with_details(
         question,
         dataframe=None,
+        allowed_tables=None,
+        allowed_document_ids=None,
     ):
         assert dataframe is not None
         assert len(dataframe) == 3
@@ -355,7 +377,9 @@ def test_analyze_csv_upload_integration(monkeypatch):
     assert data["dataset_metadata"]["missing_values"] == 0
 
 
-def test_analyze_csv_upload_with_chart_integration(monkeypatch):
+def test_analyze_csv_upload_with_chart_integration(monkeypatch, authenticated_client):
+    client = authenticated_client
+
     class FakeChart:
         def to_dict(self):
             return {
@@ -376,6 +400,8 @@ def test_analyze_csv_upload_with_chart_integration(monkeypatch):
     def fake_analyze_with_details(
         question,
         dataframe=None,
+        allowed_tables=None,
+        allowed_document_ids=None,
     ):
         assert dataframe is not None
         assert len(dataframe) == 3

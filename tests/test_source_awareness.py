@@ -1,7 +1,11 @@
 
-"""Phase 12 Task 6: Source-aware evidence tests."""
+"""Source-aware evidence tests."""
 
 from unittest.mock import patch
+
+ALLOWED_DOCUMENT_IDS = frozenset({
+    "00000000-0000-4000-8000-000000000010"
+})
 
 from app.agents.document_agent import (
     DocumentAgentResult,
@@ -31,7 +35,7 @@ def test_advanced_answer_preserves_sources(monkeypatch):
     )
 
     with patch(
-        "app.rag.hybrid_retriever.retrieve_hybrid_chunks",
+        "app.agents.document_agent.retrieve_authorized_hybrid_chunks",
         return_value=[evidence],
     ), patch(
         "app.rag.reranker.rerank_chunks",
@@ -43,7 +47,7 @@ def test_advanced_answer_preserves_sources(monkeypatch):
 
         result = answer_question(
             "Why did North India sales decline?"
-        )
+        , allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert result.source_chunks == [evidence]
     assert result.retrieved_chunks == [evidence.text]
@@ -60,13 +64,13 @@ def test_default_mode_does_not_invent_sources(monkeypatch):
     monkeypatch.setenv("ADVANCED_RAG_ENABLED", "false")
 
     with patch(
-        "app.agents.document_agent.retrieve_relevant_chunks",
+        "app.agents.document_agent.retrieve_authorized_chunks",
         return_value=["Existing evidence"],
     ), patch(
         "app.agents.document_agent.chat",
         return_value="Existing answer",
     ):
-        result = answer_question("Explain the report")
+        result = answer_question("Explain the report", allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert result.retrieved_chunks == ["Existing evidence"]
     assert result.source_chunks == []
@@ -76,16 +80,16 @@ def test_fallback_does_not_invent_sources(monkeypatch):
     monkeypatch.setenv("ADVANCED_RAG_ENABLED", "true")
 
     with patch(
-        "app.rag.hybrid_retriever.retrieve_hybrid_chunks",
+        "app.agents.document_agent.retrieve_authorized_hybrid_chunks",
         side_effect=RuntimeError("Test retrieval failure"),
     ), patch(
-        "app.agents.document_agent.retrieve_relevant_chunks",
+        "app.agents.document_agent.retrieve_authorized_chunks",
         return_value=["Fallback evidence"],
     ), patch(
         "app.agents.document_agent.chat",
         return_value="Fallback answer",
     ):
-        result = answer_question("Explain the report")
+        result = answer_question("Explain the report", allowed_document_ids=ALLOWED_DOCUMENT_IDS)
 
     assert result.retrieved_chunks == ["Fallback evidence"]
     assert result.source_chunks == []

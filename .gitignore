@@ -49,3 +49,18 @@ htmlcov/
 *.temp
 
 scratch_test.py
+
+backups/
+*.db
+.env.postgres
+
+# Generated development artifacts
+*.bak
+*.pyc
+.ruff_cache/
+.mypy_cache/
+
+# Generated packaging artifacts
+*.egg-info/
+build/
+dist/

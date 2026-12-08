@@ -12,6 +12,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Load local PostgreSQL credentials.
+# Existing environment variables take precedence.
+load_dotenv(".env.postgres", override=False)
+
 
 class Settings:
     # LLM
@@ -26,12 +30,32 @@ class Settings:
         "openai/gpt-oss-20b",
     )
 
-    # Database
+    # PostgreSQL business database
 
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "sqlite:///./data/sample/sales.db",
+    BUSINESS_DB_HOST: str = os.getenv(
+        "BUSINESS_DB_HOST",
+        "127.0.0.1",
     )
+
+    BUSINESS_DB_PORT: int = int(
+        os.getenv("BUSINESS_DB_PORT", "55432")
+    )
+
+    BUSINESS_DB_NAME: str = os.getenv(
+        "BUSINESS_DB_NAME",
+        "analyst_business",
+    )
+
+    BUSINESS_DB_USER: str = os.getenv(
+        "BUSINESS_DB_USER",
+        "business_reader",
+    )
+
+    BUSINESS_DB_PASSWORD: str = os.getenv(
+        "BUSINESS_READER_PASSWORD",
+        "",
+    )
+
 
     # Redis
 

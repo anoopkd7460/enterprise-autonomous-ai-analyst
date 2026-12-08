@@ -12,7 +12,6 @@ It preserves the distinction between:
 """
 
 import json
-from typing import Any
 
 from app.workflows.advanced_state import AdvancedPlannerState
 
