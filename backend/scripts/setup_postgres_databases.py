@@ -20,7 +20,7 @@ import psycopg
 from psycopg import sql
 
 
-ENV_PATH = Path(".env.postgres")
+ENV_PATH = Path(__file__).resolve().parents[2] / ".env.postgres"
 
 HOST = "127.0.0.1"
 PORT = 55432

@@ -205,4 +205,3 @@ def execute_authorized_sql(
                 )
 
     return result
-

@@ -5,16 +5,17 @@ Configuration values are loaded from environment variables
 with sensible development defaults.
 """
 
+from pathlib import Path
 import os
 
 from dotenv import load_dotenv
 
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[3] / ".env", override=False)
 
 # Load local PostgreSQL credentials.
 # Existing environment variables take precedence.
-load_dotenv(".env.postgres", override=False)
+load_dotenv(Path(__file__).resolve().parents[3] / ".env.postgres", override=False)
 
 
 class Settings:

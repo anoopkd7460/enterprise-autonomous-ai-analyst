@@ -7,6 +7,7 @@ piece of text. Similar meanings -> similar numbers. To find relevant chunks for 
 question, we embed the question too, and find the chunks whose embeddings are
 numerically closest to it. 
 """
+from pathlib import Path
 import chromadb
 from chromadb.utils import embedding_functions
 
@@ -15,7 +16,16 @@ from app.utils.logger import get_logger
 logger = get_logger(__name__)
 
 # Persists to disk so you don't have to re-embed documents every run
-chroma_client = chromadb.PersistentClient(path="data/processed/chroma_db")
+CHROMA_DIRECTORY = (
+    Path(__file__).resolve().parents[2]
+    / "data"
+    / "processed"
+    / "chroma_db"
+)
+
+chroma_client = chromadb.PersistentClient(
+    path=str(CHROMA_DIRECTORY)
+)
 
 # Free, local embedding model - runs on your machine, no API key needed
 embedding_fn = embedding_functions.DefaultEmbeddingFunction()

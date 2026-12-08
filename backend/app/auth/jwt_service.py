@@ -3,6 +3,7 @@
 Phase 13 - JWT access token service.
 """
 
+from pathlib import Path
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -12,7 +13,7 @@ from jwt.exceptions import InvalidTokenError
 from dotenv import load_dotenv
 
 
-load_dotenv(".env.postgres", override=False)
+load_dotenv(Path(__file__).resolve().parents[3] / ".env.postgres", override=False)
 
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = "enterprise-ai-analyst"

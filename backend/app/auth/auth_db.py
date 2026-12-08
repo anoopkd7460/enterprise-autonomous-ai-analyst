@@ -1,6 +1,7 @@
 
 """PostgreSQL authentication database and session management."""
 
+from pathlib import Path
 import os
 
 from dotenv import load_dotenv
@@ -9,7 +10,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
-load_dotenv(".env.postgres", override=False)
+load_dotenv(Path(__file__).resolve().parents[3] / ".env.postgres", override=False)
 
 
 class AuthBase(DeclarativeBase):

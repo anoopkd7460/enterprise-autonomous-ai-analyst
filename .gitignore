@@ -64,3 +64,23 @@ backups/
 *.egg-info/
 build/
 dist/
+
+
+# Backend runtime data
+/backend/data/raw/*
+/backend/data/processed/*
+/backend/data/sample/*.db
+!/backend/data/sample/sales.db
+
+# Frontend generated artifacts
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local environment configuration
+.env.*
+!.env.example

@@ -127,3 +127,10 @@ zstandard==0.25.0
 redis
 pytest
 sentence-transformers==6.3.0
+
+# Authentication and PostgreSQL dependencies
+argon2-cffi==25.1.0
+PyJWT==2.15.1
+psycopg==3.3.9
+psycopg-binary==3.3.9
+sqlglot==30.35.0
