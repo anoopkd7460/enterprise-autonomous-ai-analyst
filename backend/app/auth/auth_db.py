@@ -71,6 +71,7 @@ def init_auth_db() -> None:
     """Initialize authentication tables explicitly."""
 
     from app.auth import models  # noqa: F401
+    from app.auth import document_models  # noqa: F401
 
     AuthBase.metadata.create_all(
         bind=auth_engine

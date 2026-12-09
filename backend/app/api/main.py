@@ -11,6 +11,7 @@ import uuid
 from fastapi import FastAPI, Request
 from app.api.routes import router
 from app.api.dataset_routes import router as dataset_router
+from app.api.document_routes import router as document_router
 from app.utils.logger import get_logger
 from app.auth.routes import router as auth_router
 
@@ -96,6 +97,7 @@ async def observability_middleware(
 
 app.include_router(router)
 app.include_router(dataset_router)
+app.include_router(document_router)
 app.include_router(auth_router)
 
 @app.get("/")
