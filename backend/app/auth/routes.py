@@ -43,6 +43,7 @@ class UserResponse(BaseModel):
     id: str
     email: str
     is_active: bool
+    role: str
 
 
 # Used to reduce timing differences between an unknown
@@ -121,4 +122,5 @@ def read_current_user(
         id=current_user.id,
         email=current_user.email,
         is_active=current_user.is_active,
+        role=current_user.role,
     )
