@@ -1,14 +1,7 @@
-﻿"use client";
-
-import {
-  useId,
-  useRef,
-} from "react";
+"use client";
 
 import {
   ArrowUpRight,
-  ChevronUp,
-  X,
 } from "lucide-react";
 
 import {
@@ -44,9 +37,9 @@ const footerGroups: readonly FooterGroup[] = [
     title: "Intelligence",
     items: [
       { label: "AI Analyst" },
-      { label: "Text-to-SQL" },
-      { label: "Agentic workflows" },
-      { label: "Business insights" },
+      { label: "Business questions" },
+      { label: "Analytical insights" },
+      { label: "Recommendations" },
     ],
   },
   {
@@ -54,35 +47,35 @@ const footerGroups: readonly FooterGroup[] = [
     items: [
       { label: "Dataset analytics" },
       { label: "Document intelligence" },
-      { label: "Hybrid RAG" },
-      { label: "Semantic search" },
+      { label: "Business evidence" },
+      { label: "Information discovery" },
     ],
   },
   {
-    title: "Infrastructure",
+    title: "Workspace",
     items: [
-      { label: "FastAPI" },
-      { label: "PostgreSQL" },
-      { label: "ChromaDB" },
-      { label: "Redis" },
+      { label: "Executive overview" },
+      { label: "Analyst workspace" },
+      { label: "Data exploration" },
+      { label: "Business reporting" },
     ],
   },
   {
     title: "Governance",
     items: [
-      { label: "JWT authentication" },
-      { label: "Role-based access" },
-      { label: "Resource ownership" },
-      { label: "Data authorization" },
+      { label: "Secure access" },
+      { label: "Account permissions" },
+      { label: "Data ownership" },
+      { label: "Data protection" },
     ],
   },
   {
-    title: "Engineering",
+    title: "Business value",
     items: [
-      { label: "Python" },
-      { label: "LangChain" },
-      { label: "LangGraph" },
-      { label: "Next.js" },
+      { label: "Decision support" },
+      { label: "Operational insights" },
+      { label: "Performance analysis" },
+      { label: "Evidence-based reporting" },
     ],
   },
   {
@@ -287,23 +280,6 @@ interface AppFooterProps {
 export function AppFooter({
   variant = "compact",
 }: AppFooterProps) {
-  const dialogRef =
-    useRef<HTMLDialogElement>(null);
-
-  const triggerRef =
-    useRef<HTMLButtonElement>(null);
-
-  const dialogId = useId();
-  const headingId = useId();
-
-  function openFooter() {
-    dialogRef.current?.showModal();
-  }
-
-  function closeFooter() {
-    dialogRef.current?.close();
-  }
-
   if (variant === "full") {
     return (
       <footer className="shrink-0 border-t bg-[#f0efe9] text-[#20212b]">
@@ -318,58 +294,13 @@ export function AppFooter({
       <div className="workspace-container flex flex-col items-center justify-between gap-2 py-3 sm:flex-row">
 
         <p className="text-center text-xs text-muted-foreground sm:text-left">
-          © {new Date().getFullYear()} Enterprise
+          {String.fromCharCode(169)} {new Date().getFullYear()} Enterprise
           Autonomous AI Analyst
         </p>
-
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-haspopup="dialog"
-          aria-controls={dialogId}
-          onClick={openFooter}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-primary"
-        >
-          Platform & resources
-
-          <ChevronUp className="size-3.5" />
-        </button>
 
         <SocialLinks />
 
       </div>
-
-      <dialog
-        ref={dialogRef}
-        id={dialogId}
-        aria-labelledby={headingId}
-        onClose={() => triggerRef.current?.focus()}
-        className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-[#e5e3dd] bg-[#f0efe9] p-0 text-[#20212b] shadow-2xl backdrop:bg-black/25"
-      >
-
-        <div className="workspace-container flex items-center justify-between border-b py-3">
-
-          <h2
-            id={headingId}
-            className="section-eyebrow"
-          >
-            Platform & resources
-          </h2>
-
-          <button
-            type="button"
-            aria-label="Close platform resources"
-            onClick={closeFooter}
-            className="flex size-9 items-center justify-center rounded-full border bg-white transition-colors hover:bg-secondary"
-          >
-            <X className="size-4" />
-          </button>
-
-        </div>
-
-        <EditorialFooterContent />
-
-      </dialog>
 
     </footer>
   );

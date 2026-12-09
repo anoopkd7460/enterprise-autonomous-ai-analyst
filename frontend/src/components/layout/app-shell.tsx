@@ -1,15 +1,8 @@
+import type { ReactNode } from "react";
 
-import type {
-  ReactNode,
-} from "react";
+import { AppHeader } from "@/components/layout/app-header";
 
-import {
-  AppHeader,
-} from "@/components/layout/app-header";
-
-import {
-  AppFooter,
-} from "@/components/layout/app-footer";
+import { AppFooter } from "@/components/layout/app-footer";
 
 interface AppShellProps {
   children: ReactNode;
@@ -19,15 +12,15 @@ export function AppShell({
   children,
 }: AppShellProps) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
 
       <AppHeader />
 
-      <div className="min-h-0 flex-1 lg:overflow-y-auto">
+      <div className="min-w-0 flex-1">
         {children}
       </div>
 
-      <AppFooter variant="compact" />
+      <AppFooter variant="full" />
 
     </div>
   );

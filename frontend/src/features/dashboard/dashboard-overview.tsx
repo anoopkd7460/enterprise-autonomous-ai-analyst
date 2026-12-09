@@ -53,7 +53,7 @@ const capabilities = [
     title: "AI Analyst",
     href: "/analysis",
     description:
-      "Ask business questions using natural language and specialized AI agents.",
+      "Ask business questions and discover actionable insights.",
     icon: Workflow,
   },
   {
@@ -67,7 +67,7 @@ const capabilities = [
     title: "Documents",
     href: "/documents",
     description:
-      "Discover relevant business evidence through hybrid retrieval.",
+      "Discover relevant evidence from authorized business documents.",
     icon: FileSearch,
   },
   {
@@ -211,9 +211,9 @@ export function DashboardOverview({
         />
 
         <MetricCard
-          label="Backend API"
+          label="Service availability"
           value={health}
-          description="FastAPI health endpoint"
+          description="Current platform service status"
           icon={ChartNoAxesCombined}
           tone={healthTone}
         />
@@ -239,17 +239,17 @@ export function DashboardOverview({
 
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
               Explore authorized business data,
-              retrieve document evidence and
-              coordinate specialized AI agents
+              discover document evidence and
+              understand important business trends
               within a single intelligent workspace.
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
 
               {[
-                "Text-to-SQL",
-                "Hybrid RAG",
-                "Agentic Analytics",
+                "Business queries",
+                "Document insights",
+                "Data analytics",
               ].map((label) => (
                 <span
                   key={label}

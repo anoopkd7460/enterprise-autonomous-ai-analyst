@@ -1,0 +1,143 @@
+﻿// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+vi.mock(
+  "next/navigation",
+  () => ({
+    usePathname: () => "/dashboard",
+  }),
+);
+
+import {
+  AdminNavigation,
+} from "@/components/layout/admin-navigation";
+
+afterEach(cleanup);
+
+function openMenu() {
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Administration",
+    }),
+  );
+}
+
+describe("AdminNavigation", () => {
+  it("renders the administration button for admins", () => {
+    render(<AdminNavigation role="admin" />);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Administration",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["analyst", "viewer"] as const)(
+    "does not render administration for %s",
+    (role) => {
+      const { container } = render(
+        <AdminNavigation role={role} />,
+      );
+
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+
+  it("opens the architecture navigation link", () => {
+    render(<AdminNavigation role="admin" />);
+
+    openMenu();
+
+    expect(
+      screen.getByRole("link", {
+        name: "System architecture",
+      }),
+    ).toHaveAttribute(
+      "href",
+      "/admin/architecture",
+    );
+  });
+
+  it("keeps unfinished administration modules disabled", () => {
+    render(<AdminNavigation role="admin" />);
+
+    openMenu();
+
+    expect(
+      screen.getAllByRole("link"),
+    ).toHaveLength(1);
+
+    expect(
+      screen.getByText("User management"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Resource management"),
+    ).toBeInTheDocument();
+  });
+
+  it("closes the menu on Escape", () => {
+    render(<AdminNavigation role="admin" />);
+
+    openMenu();
+
+    fireEvent.keyDown(
+      document,
+      { key: "Escape" },
+    );
+
+    expect(
+      screen.queryByRole("link", {
+        name: "System architecture",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the menu after outside interaction", () => {
+    render(<AdminNavigation role="admin" />);
+
+    openMenu();
+
+    fireEvent.pointerDown(document.body);
+
+    expect(
+      screen.queryByRole("link", {
+        name: "System architecture",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("supports mobile administration navigation", () => {
+    render(
+      <AdminNavigation
+        role="admin"
+        mobile
+      />,
+    );
+
+    openMenu();
+
+    expect(
+      screen.getByRole("link", {
+        name: "System architecture",
+      }),
+    ).toBeInTheDocument();
+  });
+});

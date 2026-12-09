@@ -31,21 +31,21 @@ interface LandingPageProps {
 
 const capabilities = [
   {
-    title: "SQL Intelligence",
+    title: "Business Intelligence",
     description:
-      "Transform natural-language business questions into controlled SQL analytics.",
+      "Ask business questions and discover meaningful insights from authorized information.",
     icon: Database,
   },
   {
     title: "Document Intelligence",
     description:
-      "Retrieve relevant business evidence using hybrid retrieval and semantic search.",
+      "Discover relevant information and supporting evidence from business documents.",
     icon: FileSearch,
   },
   {
-    title: "Agentic Analytics",
+    title: "Data Analytics",
     description:
-      "Coordinate specialized AI agents for unified analytical insights.",
+      "Explore business datasets and understand important patterns and trends.",
     icon: Workflow,
   },
 ];

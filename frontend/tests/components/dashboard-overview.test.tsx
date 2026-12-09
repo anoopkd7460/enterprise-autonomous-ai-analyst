@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
 
@@ -161,7 +161,7 @@ describe("DashboardOverview", () => {
     );
 
     expect(
-      screen.getByText("Backend API"),
+      screen.getByText("Service availability"),
     ).toBeInTheDocument();
 
     expect(
@@ -171,7 +171,7 @@ describe("DashboardOverview", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("does not link to unfinished routes", () => {
+  it("links only to implemented workspace routes", () => {
     render(
       <DashboardOverview
         user={createUser("admin")}
@@ -180,14 +180,21 @@ describe("DashboardOverview", () => {
     );
 
     expect(
-      screen.queryByRole("link", {
+      screen.getByRole("link", {
         name: "Open AI Analyst Studio",
       }),
-    ).not.toBeInTheDocument();
+    ).toHaveAttribute("href", "/analysis");
 
-    expect(
-      screen.queryAllByRole("link"),
-    ).toHaveLength(0);
+    const links = screen.getAllByRole("link");
+
+    expect(links.length).toBeGreaterThan(0);
+
+    for (const link of links) {
+      expect(link).toHaveAttribute(
+        "href",
+        "/analysis",
+      );
+    }
   });
 
 });

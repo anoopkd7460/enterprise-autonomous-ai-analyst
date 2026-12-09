@@ -1,6 +1,15 @@
 
 "use client";
 
+import {
+  AdminNavigation,
+} from "@/components/layout/admin-navigation";
+
+import {
+  getWorkspaceNavigationItems,
+} from "@/lib/admin-navigation";
+
+
 import Link from "next/link";
 
 import {
@@ -17,7 +26,6 @@ import {
 } from "lucide-react";
 
 import {
-  getNavigationItems,
   isActiveNavigation,
 } from "@/lib/navigation";
 
@@ -32,7 +40,7 @@ export function MobileNavigation() {
 
   const [open, setOpen] = useState(false);
 
-  const items = getNavigationItems(user.role);
+  const items = getWorkspaceNavigationItems(user.role);
 
   return (
     <div className="relative lg:hidden">
@@ -99,6 +107,13 @@ export function MobileNavigation() {
               </Link>
             );
           })}
+
+          <AdminNavigation
+            role={user.role}
+            mobile
+            onNavigate={() => setOpen(false)}
+          />
+
         </nav>
       )}
     </div>

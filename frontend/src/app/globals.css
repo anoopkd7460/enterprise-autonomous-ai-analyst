@@ -209,3 +209,155 @@
     transition: none;
   }
 }
+
+@layer components {
+  .analysis-markdown {
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+
+  .analysis-markdown > :first-child {
+    margin-top: 0;
+  }
+
+  .analysis-markdown > :last-child {
+    margin-bottom: 0;
+  }
+
+  .analysis-markdown h1,
+  .analysis-markdown h2,
+  .analysis-markdown h3,
+  .analysis-markdown h4,
+  .analysis-markdown h5,
+  .analysis-markdown h6 {
+    font-family:
+      var(--font-analyst-display, inherit);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.025em;
+    margin-top: 1.5rem;
+    margin-bottom: 0.65rem;
+    color: var(--foreground);
+  }
+
+  .analysis-markdown h1 {
+    font-size: 1.5rem;
+  }
+
+  .analysis-markdown h2 {
+    font-size: 1.25rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .analysis-markdown h3 {
+    font-size: 1.1rem;
+  }
+
+  .analysis-markdown h4,
+  .analysis-markdown h5,
+  .analysis-markdown h6 {
+    font-size: 1rem;
+  }
+
+  .analysis-markdown p {
+    margin-block: 0.75rem;
+  }
+
+  .analysis-markdown strong {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .analysis-markdown p > strong:first-child {
+    color: var(--primary);
+  }
+
+  .analysis-markdown ul {
+    list-style-type: disc;
+    padding-left: 1.5rem;
+    margin-block: 0.85rem;
+  }
+
+  .analysis-markdown ol {
+    list-style-type: decimal;
+    padding-left: 1.5rem;
+    margin-block: 0.85rem;
+  }
+
+  .analysis-markdown li {
+    padding-left: 0.2rem;
+    margin-block: 0.35rem;
+  }
+
+  .analysis-markdown li::marker {
+    color: var(--primary);
+  }
+
+  .analysis-markdown li > p {
+    margin-block: 0.25rem;
+  }
+
+  .analysis-markdown blockquote {
+    border-left: 3px solid var(--primary);
+    background: var(--secondary);
+    border-radius: 0 10px 10px 0;
+    padding: 0.75rem 1rem;
+    margin-block: 1rem;
+  }
+
+  .analysis-markdown :not(pre) > code {
+    font-family: var(--font-analyst-mono, monospace);
+    color: var(--primary);
+    background: var(--secondary);
+    border-radius: 5px;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.85em;
+  }
+
+  .analysis-markdown pre {
+    overflow-x: auto;
+    padding: 1rem;
+    margin-block: 1rem;
+    border-radius: 12px;
+    background: var(--analyst-graphite);
+    color: #f1f5f9;
+    line-height: 1.65;
+    font-size: 0.8rem;
+  }
+
+  .analysis-markdown pre code {
+    font-family: var(--font-analyst-mono, monospace);
+  }
+
+  .analysis-markdown thead {
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+  }
+
+  .analysis-markdown th {
+    padding: 0.75rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .analysis-markdown td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .analysis-markdown tbody tr:nth-child(even) {
+    background: var(--background);
+  }
+
+  .analysis-markdown tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .analysis-markdown hr {
+    margin-block: 1.5rem;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+}

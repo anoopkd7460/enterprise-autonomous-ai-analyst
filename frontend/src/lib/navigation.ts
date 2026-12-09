@@ -26,7 +26,7 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     label: "AI Analyst",
     href: "/analysis",
     permission: "run_analysis",
-    available: false,
+    available: true,
   },
   {
     label: "Datasets",

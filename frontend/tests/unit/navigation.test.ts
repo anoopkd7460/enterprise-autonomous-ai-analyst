@@ -1,4 +1,4 @@
-﻿import {
+import {
   describe,
   expect,
   it,
@@ -66,7 +66,7 @@ describe("role-aware navigation", () => {
       .filter((item) => item.available)
       .map((item) => item.href);
 
-    expect(available).toEqual(["/dashboard"]);
+    expect(available).toEqual(["/dashboard", "/analysis"]);
   });
 
   it("matches the current route", () => {

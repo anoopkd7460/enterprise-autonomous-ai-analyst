@@ -4,7 +4,6 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
 } from "@testing-library/react";
@@ -31,9 +30,11 @@ describe("AppFooter", () => {
     render(<AppFooter />);
 
     expect(
-      screen.getByRole("button", {
-        name: "Platform & resources",
-      }),
+      screen.getByRole("contentinfo"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText(/Enterprise Autonomous AI Analyst/i),
     ).toBeInTheDocument();
   });
 
@@ -43,9 +44,9 @@ describe("AppFooter", () => {
     for (const title of [
       "Intelligence",
       "Data & knowledge",
-      "Infrastructure",
+      "Workspace",
       "Governance",
-      "Engineering",
+      "Business value",
       "Project",
     ]) {
       expect(
@@ -92,52 +93,34 @@ describe("AppFooter", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("opens the resources dialog on request", () => {
-    const { container } = render(<AppFooter />);
+  it("does not expose an expandable resources button", () => {
+    render(<AppFooter />);
 
-    const dialog = container.querySelector("dialog");
-
-    expect(dialog).not.toBeNull();
-
-    const open = vi.fn();
-
-    Object.defineProperty(dialog, "showModal", {
-      configurable: true,
-      value: open,
-    });
-
-    fireEvent.click(
-      screen.getByRole("button", {
+    expect(
+      screen.queryByRole("button", {
         name: "Platform & resources",
       }),
-    );
-
-    expect(open).toHaveBeenCalledOnce();
+    ).not.toBeInTheDocument();
   });
 
-  it("closes the resources dialog on request", () => {
+  it("does not mount a dialog in the compact footer", () => {
     const { container } = render(<AppFooter />);
 
-    const dialog = container.querySelector("dialog");
+    expect(
+      container.querySelector("dialog"),
+    ).toBeNull();
 
-    expect(dialog).not.toBeNull();
+    expect(
+      screen.getByRole("link", {
+        name: "Developer GitHub profile",
+      }),
+    ).toBeInTheDocument();
 
-    const close = vi.fn();
-
-    Object.defineProperty(dialog, "close", {
-      configurable: true,
-      value: close,
-    });
-
-    const closeButton = container.querySelector(
-      'button[aria-label="Close platform resources"]',
-    );
-
-    expect(closeButton).not.toBeNull();
-
-    fireEvent.click(closeButton!);
-
-    expect(close).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("link", {
+        name: "Developer LinkedIn profile",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("protects external links opened in a new tab", () => {

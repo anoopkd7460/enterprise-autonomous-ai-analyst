@@ -1,6 +1,15 @@
 
 "use client";
 
+import {
+  AdminNavigation,
+} from "@/components/layout/admin-navigation";
+
+import {
+  getWorkspaceNavigationItems,
+} from "@/lib/admin-navigation";
+
+
 import Link from "next/link";
 
 import {
@@ -20,7 +29,6 @@ import {
 } from "@/components/layout/mobile-navigation";
 
 import {
-  getNavigationItems,
   isActiveNavigation,
 } from "@/lib/navigation";
 
@@ -33,7 +41,7 @@ export function AppHeader() {
 
   const pathname = usePathname();
 
-  const items = getNavigationItems(user.role);
+  const items = getWorkspaceNavigationItems(user.role);
 
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b bg-background/95 backdrop-blur-xl">
@@ -89,6 +97,11 @@ export function AppHeader() {
               </Link>
             );
           })}
+
+          <AdminNavigation
+            role={user.role}
+          />
+
         </nav>
 
         <UserMenu />
