@@ -187,12 +187,31 @@ describe("DashboardOverview", () => {
 
     const links = screen.getAllByRole("link");
 
+    expect(
+      links.some(
+        (link) =>
+          link.getAttribute("href") === "/documents",
+      ),
+    ).toBe(true);
+
+
+    expect(
+      links.some(
+        (link) =>
+          link.getAttribute("href") === "/datasets",
+      ),
+    ).toBe(true);
+
+
     expect(links.length).toBeGreaterThan(0);
 
     for (const link of links) {
-      expect(link).toHaveAttribute(
-        "href",
+      expect([
         "/analysis",
+        "/datasets",
+        "/documents",
+      ]).toContain(
+        link.getAttribute("href"),
       );
     }
   });

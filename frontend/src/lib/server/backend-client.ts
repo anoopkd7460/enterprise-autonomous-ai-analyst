@@ -101,7 +101,17 @@ export async function backendRequest(
         signal: AbortSignal.timeout(timeoutMs),
       },
     );
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.name === "TimeoutError"
+    ) {
+      throw new BackendError(
+        504,
+        "The operation timed out. Please try again.",
+      );
+    }
+
     throw new BackendError(
       503,
       "Backend service is unavailable.",

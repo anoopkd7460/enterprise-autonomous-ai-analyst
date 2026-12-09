@@ -32,13 +32,13 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     label: "Datasets",
     href: "/datasets",
     permission: "run_analysis",
-    available: false,
+    available: true,
   },
   {
     label: "Documents",
     href: "/documents",
-    permission: "run_analysis",
-    available: false,
+    permission: "view_results",
+    available: true,
   },
   {
     label: "Analytics",
