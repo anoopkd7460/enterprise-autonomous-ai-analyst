@@ -15,6 +15,13 @@ from fastapi import Depends
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from plotly.utils import PlotlyJSONEncoder
 
+from app.analytics.dataset_limits import (
+    MAX_DATASET_BYTES,
+    MAX_DATASET_ROWS,
+    MAX_DATASET_COLUMNS,
+    MAX_DATASET_CELLS,
+)
+
 from app.analytics.data_loader import (
     SUPPORTED_EXTENSIONS,
     load_dataset,
@@ -53,10 +60,7 @@ from app.auth.permissions import (
 logger = get_logger(__name__)
 
 
-MAX_DATASET_BYTES = 10 * 1024 * 1024
-MAX_DATASET_ROWS = 100_000
-MAX_DATASET_COLUMNS = 100
-MAX_DATASET_CELLS = 2_000_000
+
 
 
 router = APIRouter(
