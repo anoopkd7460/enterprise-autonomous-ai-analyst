@@ -35,7 +35,7 @@ describe("administration navigation", () => {
     ).toBe(true);
   });
 
-  it("does not enable unfinished management routes", () => {
+  it("enables both management routes alongside architecture", () => {
     const available =
       getAdminNavigationItems("admin")
         .filter((item) => item.available)
@@ -43,6 +43,8 @@ describe("administration navigation", () => {
 
     expect(available).toEqual([
       "/admin/architecture",
+      "/users",
+      "/resources",
     ]);
   });
 

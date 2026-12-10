@@ -203,7 +203,9 @@ describe("DashboardOverview", () => {
     ).toBe(true);
 
 
-    expect(links.length).toBeGreaterThan(0);
+    expect(links.map(link => link.getAttribute("href"))).toEqual(
+      expect.arrayContaining(["/users", "/resources"]),
+    );
 
     for (const link of links) {
       expect([
@@ -211,6 +213,8 @@ describe("DashboardOverview", () => {
         "/datasets",
         "/documents",
         "/analytics",
+        "/users",
+        "/resources",
       ]).toContain(
         link.getAttribute("href"),
       );

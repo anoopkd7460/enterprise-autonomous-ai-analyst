@@ -50,13 +50,13 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     label: "Users",
     href: "/users",
     permission: "manage_users",
-    available: false,
+    available: true,
   },
   {
     label: "Resources",
     href: "/resources",
     permission: "manage_resources",
-    available: false,
+    available: true,
   },
 ];
 

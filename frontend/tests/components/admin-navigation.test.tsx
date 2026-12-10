@@ -75,22 +75,14 @@ describe("AdminNavigation", () => {
     );
   });
 
-  it("keeps unfinished administration modules disabled", () => {
-    render(<AdminNavigation role="admin" />);
-
+  it.each([false, true])("links to both management pages (mobile: %s)", mobile => {
+    render(<AdminNavigation role="admin" mobile={mobile} />);
     openMenu();
-
-    expect(
-      screen.getAllByRole("link"),
-    ).toHaveLength(1);
-
-    expect(
-      screen.getByText("User management"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Resource management"),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "User management" }))
+      .toHaveAttribute("href", "/users");
+    expect(screen.getByRole("link", { name: "Resource management" }))
+      .toHaveAttribute("href", "/resources");
   });
 
   it("closes the menu on Escape", () => {

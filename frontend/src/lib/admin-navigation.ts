@@ -27,12 +27,12 @@ const ADMIN_ITEMS: readonly AdminNavigationItem[] = [
   {
     label: "User management",
     href: "/users",
-    available: false,
+    available: true,
   },
   {
     label: "Resource management",
     href: "/resources",
-    available: false,
+    available: true,
   },
 ];
 

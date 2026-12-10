@@ -15,6 +15,7 @@ from app.api.analytics_routes import router as analytics_router
 from app.api.document_routes import router as document_router
 from app.utils.logger import get_logger
 from app.auth.routes import router as auth_router
+from app.api.admin_routes import router as admin_router
 
 
 logger = get_logger(__name__)
@@ -101,6 +102,7 @@ app.include_router(dataset_router)
 app.include_router(analytics_router)
 app.include_router(document_router)
 app.include_router(auth_router)
+app.include_router(admin_router)
 
 @app.get("/")
 def root():

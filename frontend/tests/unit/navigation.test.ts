@@ -61,12 +61,12 @@ describe("role-aware navigation", () => {
     expect(dashboard?.available).toBe(true);
   });
 
-  it("does not expose unfinished pages as active links", () => {
+  it("enables all implemented administrator routes", () => {
     const available = getNavigationItems("admin")
       .filter((item) => item.available)
       .map((item) => item.href);
 
-    expect(available).toEqual(["/dashboard", "/analysis", "/datasets", "/documents", "/analytics"]);
+    expect(available).toEqual(["/dashboard", "/analysis", "/datasets", "/documents", "/analytics", "/users", "/resources"]);
   });
 
   it("matches the current route", () => {

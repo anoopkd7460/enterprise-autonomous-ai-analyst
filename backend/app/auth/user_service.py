@@ -42,14 +42,29 @@ def get_user_by_email(session: Session, email:str,) -> User | None:
     )
 )
 
-def create_user(session: Session, email: str, password: str,) -> User:
+def create_user(
+    session: Session,
+    email: str,
+    password: str,
+    *,
+    role: str = "viewer",
+) -> User:
     """Create an internally provisioned user."""
+
+    if role not in {"admin", "analyst", "viewer"}:
+        raise ValueError("Invalid user role")
+
     normalized = normalize_email(email)
 
     if get_user_by_email(session, normalized):
         raise ValueError("User already exists")
 
-    user = User(email = normalized, password_hash=hash_password(password),is_active=True,)
+    user = User(
+        email=normalized,
+        password_hash=hash_password(password),
+        is_active=True,
+        role=role,
+    )
 
     session.add(user)
 
