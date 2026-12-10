@@ -2,6 +2,14 @@
 import "server-only";
 
 import {
+  isRecord,
+} from "@/lib/response-validation";
+
+import {
+  projectAnalysisChart,
+} from "@/lib/chart-projection";
+
+import {
   backendRequest,
   BackendError,
 } from "@/lib/server/backend-client";
@@ -57,9 +65,18 @@ export async function executeAnalysis(
     );
   }
 
-  const data: unknown = await response
+  const rawData: unknown = await response
     .json()
     .catch(() => null);
+
+  const data: unknown = isRecord(rawData)
+    ? {
+        ...rawData,
+        chart: projectAnalysisChart(
+          rawData.chart,
+        ),
+      }
+    : rawData;
 
   if (!isAnalysisResponse(data)) {
     throw new BackendError(

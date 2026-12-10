@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  BusinessChart,
+} from "@/features/visualizations/components/business-chart";
+
 import { MarkdownRenderer } from "@/components/shared/markdown-renderer";
 
 import {
@@ -242,18 +246,8 @@ export function AnalysisResults({
               />
             )}
 
-            {result.chart && (
-              <div className="flex items-center gap-3 rounded-xl border bg-background p-4">
-
-                <ChartNoAxesCombined className="size-5 shrink-0 text-primary" />
-
-                <p className="text-xs leading-5 text-muted-foreground">
-                  Visualization data was returned.
-                  Interactive chart rendering will be
-                  available after visualization integration.
-                </p>
-
-              </div>
+            {result.chart !== null && (
+              <BusinessChart figure={result.chart} />
             )}
 
           </div>

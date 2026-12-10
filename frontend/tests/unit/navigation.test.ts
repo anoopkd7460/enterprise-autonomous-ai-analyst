@@ -18,7 +18,7 @@ describe("role-aware navigation", () => {
     expect(getNavigationItems("analyst")).toHaveLength(5);
   });
 
-  it("returns overview, documents and analytics for viewers", () => {
+  it("returns overview and documents for viewers", () => {
     const labels = getNavigationItems("viewer").map(
       (item) => item.label,
     );
@@ -26,7 +26,6 @@ describe("role-aware navigation", () => {
     expect(labels).toEqual([
       "Overview",
       "Documents",
-      "Analytics",
     ]);
   });
 
@@ -67,7 +66,7 @@ describe("role-aware navigation", () => {
       .filter((item) => item.available)
       .map((item) => item.href);
 
-    expect(available).toEqual(["/dashboard", "/analysis", "/datasets", "/documents"]);
+    expect(available).toEqual(["/dashboard", "/analysis", "/datasets", "/documents", "/analytics"]);
   });
 
   it("matches the current route", () => {

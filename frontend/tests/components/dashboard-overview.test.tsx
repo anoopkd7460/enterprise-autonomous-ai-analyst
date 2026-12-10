@@ -210,6 +210,7 @@ describe("DashboardOverview", () => {
         "/analysis",
         "/datasets",
         "/documents",
+        "/analytics",
       ]).toContain(
         link.getAttribute("href"),
       );

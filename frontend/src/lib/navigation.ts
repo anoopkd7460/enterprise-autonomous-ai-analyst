@@ -43,8 +43,8 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     label: "Analytics",
     href: "/analytics",
-    permission: "view_results",
-    available: false,
+    permission: "run_analysis",
+    available: true,
   },
   {
     label: "Users",
