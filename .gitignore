@@ -25,9 +25,6 @@ data/sample/*.db
 logs/*
 *.log
 
-# Streamlit
-.streamlit/
-
 # OS
 .DS_Store
 Thumbs.db
