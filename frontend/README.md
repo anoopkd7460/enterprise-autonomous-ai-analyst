@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Enterprise Autonomous AI Analyst - Frontend
 
-## Getting Started
+The application uses Next.js App Router, React, TypeScript,
+Tailwind CSS, shadcn components, and Recharts.
 
-First, run the development server:
+It replaces the legacy Streamlit frontend.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Architecture
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+    Browser
+      |
+    Next.js Pages and Components
+      |
+    Same-origin API Routes
+      |
+    Server-side Authentication and API Services
+      |
+    FastAPI Backend
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Application Routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Purpose |
+|---|---|
+| / | Public landing page |
+| /login | Authentication entry |
+| /dashboard | Protected overview |
+| /analysis | Natural-language analysis |
+| /datasets | Dataset profiling |
+| /analytics | Deterministic analytics |
+| /documents | Document library |
+| /users | Admin user management |
+| /resources | Admin resource management |
+| /admin/architecture | Architecture overview |
 
-## Learn More
+Protected pages and API handlers enforce relevant permissions.
+Backend authorization remains mandatory.
 
-To learn more about Next.js, take a look at the following resources:
+## Development
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ensure PostgreSQL and FastAPI are configured and running.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+From the frontend directory:
 
-## Deploy on Vercel
+    npm ci
+    $env:BACKEND_API_URL = "http://127.0.0.1:8000"
+    $env:APP_ORIGIN = "http://localhost:3000"
+    npm run dev
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open http://localhost:3000.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Security
+
+Session cookies are HttpOnly with SameSite restrictions.
+Production cookies require appropriate secure transport.
+
+Server-side services handle authentication, validation,
+backend communication, and response projection.
+
+## Visualization
+
+Backend chart representations are converted into interactive
+frontend charts with formatting, legends, tooltips, and fallbacks.
+
+Numerical values originate from backend analytical results.
+
+## Testing
+
+    npm test
+    npm run typecheck
+    npm run lint
+    npm run build
+
+Verified frontend baseline: 922 passing tests.
+
+The isolated Playwright suite contains 52 passing browser tests.
+
+Run E2E tests from the repository root:
+
+    .\scripts\e2e\run-e2e.ps1
+
+Do not point isolated E2E tests at production databases.
+
+## Docker
+
+The frontend Dockerfile builds a standalone Next.js application.
+The container communicates with FastAPI through the Compose network.
+
+Verified local frontend image size: approximately 385 MB.
+
+## References
+
+- [Root README](../README.md)
+- [System Architecture](../docs/architecture.md)
+- [Development Instructions](AGENTS.md)
