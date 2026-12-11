@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-This document describes the implementation through Phase 13.
+This document describes the implementation through Phase 14.
 
 The canonical architecture, security boundaries, configuration
 guidance, and limitations are maintained in:
@@ -133,12 +133,12 @@ file downloads or document previews.
 
 | Layer | Verified Tests |
 |---|---:|
-| Backend | 576 |
+| Backend | 598 |
 | Frontend | 922 |
-| Browser E2E | 52 |
-| Total | 1550 |
+| Browser E2E | 53 |
+| Total | 1573 |
 
-Backend tests include 191 dedicated security tests.
+Backend tests include 211 dedicated security tests.
 
 Browser E2E tests use isolated infrastructure, synthetic data,
 disposable accounts, and deterministic LLM fixtures.
@@ -189,7 +189,7 @@ The legacy Streamlit frontend has been removed from the current
 source tree.
 
 Historical deployment information must not be confused with
-the updated Phase 13 runtime.
+the updated Phase 14 runtime.
 
 ## Author
 
@@ -198,3 +198,11 @@ Anoop Kumar Dwivedi
 MCA - Data Science & Informatics, NIT Patna
 
 [GitHub Repository](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst)
+
+## Phase 14 business databases
+
+PostgreSQL remains the default business database. The SQL Agent also accepts
+authorized external PostgreSQL and MySQL scopes. Configure the separate
+encryption key and approved reader destinations before registration. See
+[setup](../README.md#external-business-databases) and the
+[API contract](../docs/architecture.md#business-source-contract).

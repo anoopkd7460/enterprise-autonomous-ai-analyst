@@ -23,6 +23,7 @@ from app.auth import models  # noqa: F401
 
 
 class ResourceType(str, Enum):
+    SOURCE = "source"
     SQL_TABLE = "sql_table"
     DOCUMENT = "document"
     DATASET = "dataset"
@@ -64,7 +65,7 @@ class Resource(AuthBase):
         ),
         CheckConstraint(
             "resource_type IN "
-            "('sql_table', 'document', 'dataset')",
+            "('sql_table', 'document', 'dataset', 'source')",
             name="ck_resource_type",
         ),
     )
@@ -108,3 +109,15 @@ class ResourceGrant(AuthBase):
             name="uq_resource_user_grant",
         ),
     )
+
+
+class BusinessSource(AuthBase):
+    """Immutable scope with rotatable encrypted connection configuration."""
+
+    __tablename__ = "business_sources"
+
+    id: Mapped[str] = mapped_column(
+        ForeignKey("resources.id", ondelete="CASCADE"), primary_key=True
+    )
+    encrypted: Mapped[str] = mapped_column(String, nullable=False)
+    enabled: Mapped[bool] = mapped_column(default=True, nullable=False)

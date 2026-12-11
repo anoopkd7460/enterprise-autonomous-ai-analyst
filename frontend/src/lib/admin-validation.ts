@@ -153,6 +153,7 @@ export function isManagedResource(
     isResourceId(value.id) &&
     (
       value.resource_type === "sql_table" ||
+      value.resource_type === "source" ||
       value.resource_type === "document" ||
       value.resource_type === "dataset"
     ) &&

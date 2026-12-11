@@ -15,6 +15,7 @@ export interface AnalysisResponse {
 }
 
 export interface AnalysisInput {
+  source_id?: string;
   question: string;
   file?: File;
 }

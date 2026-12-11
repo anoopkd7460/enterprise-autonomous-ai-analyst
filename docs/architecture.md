@@ -2,7 +2,7 @@
 
 ## 1. Architecture Overview
 
-The Phase 13 implementation follows a modular architecture with
+The Phase 14 implementation follows a modular architecture with
 separate presentation, application, security, AI, and data layers.
 
     Browser
@@ -76,7 +76,7 @@ are implemented.
 
 ## 6. Database Architecture
 
-PostgreSQL is the active structured data backend.
+PostgreSQL remains the default. External sources support PostgreSQL and MySQL.
 
 Authentication and business data use separate logical databases.
 
@@ -97,7 +97,7 @@ The sample SQLite database remains a historical migration source.
       |
     SQL Policy Validation
       |
-    Read-only PostgreSQL Execution
+    Read-only PostgreSQL or MySQL execution
       |
     Result Explanation
 
@@ -108,7 +108,7 @@ Reviewed execution controls include:
 
 - Read-only transactions.
 - Ten-second statement timeout.
-- Three-second lock timeout.
+- Three-second PostgreSQL lock timeout or MySQL metadata lock timeout.
 - Maximum 10,000 returned rows.
 - PostgreSQL physical table validation.
 - Bounded correction and fail-closed authorization.
@@ -244,10 +244,10 @@ The isolated browser E2E environment uses:
 
 Verified baseline:
 
-- 576 backend tests.
+- 598 backend tests.
 - 922 frontend tests.
-- 52 Playwright tests.
-- 1550 total automated tests.
+- 53 Playwright tests.
+- 1573 total automated tests.
 
 TypeScript and ESLint validation also passed.
 
@@ -256,7 +256,7 @@ TypeScript and ESLint validation also passed.
 The updated architecture is locally verified.
 
 The historical Portfolio V1 deployment does not establish
-deployment of the Phase 13 architecture.
+deployment of the Phase 14 architecture.
 
 Remaining verification boundaries include:
 
@@ -272,4 +272,58 @@ Remaining verification boundaries include:
 Automated security tests do not constitute a formal penetration test.
 
 These limitations are recorded for transparency and do not
-expand the completed Phase 13 implementation scope.
+expand the Phase 14 implementation scope.
+
+## Business source contract
+
+The auth database stores a source resource and its encrypted configuration.
+The Fernet payload includes the resource UUID to detect swapped ciphertext.
+An owner with manage_resources can rotate the password or disable the source.
+Disabling removes the ciphertext and rejects subsequent requests. In-flight
+requests may finish. A name remains reserved after disabling.
+
+Each grant covers exactly the registered set of 1–32 tables at one destination.
+Register separate named resources for different subsets. Changing the table
+set, username or destination requires a new grant scope. No existing default
+SQL table grant carries over. Admin status alone does not confer read access.
+
+| FastAPI method and path | Input and result |
+|---|---|
+| GET /api/v1/sources | run_analysis and ownership/grant. Returns enabled id, name and owned flag only |
+| POST /api/v1/sources/test | manage_resources. Checks reader, connection and physical schema without storing credentials |
+| POST /api/v1/sources | manage_resources. Validates and stores a named scope owned by the caller |
+| PUT /api/v1/sources/{id} | Owner with manage_resources submits full configuration with a replacement password |
+| DELETE /api/v1/sources/{id} | Owner with manage_resources disables the source |
+| POST /api/v1/analyze | Multipart question, optional file and optional source_id UUID. Omission retains default behavior |
+
+Test, create and update accept JSON with name and nested config. Config requires
+engine (postgresql or mysql), host (IPv4), integer port, database, username,
+password and tables (array of bare table names). Source mutations return only
+an ok flag on success. Unknown fields and arbitrary driver parameters are rejected.
+The BFF uses /api/sources, POST ?test and PUT/DELETE ?id=UUID.
+
+The backend selects a request-local configuration before graph execution and
+resets it in a finally block. Both workflows pass only the table scope through
+graph state. The model receives schema, dialect, question and result evidence,
+never connection credentials. Schema discovery permits simple lower-case
+identifiers and PostgreSQL public or the selected MySQL database only.
+The dialect is also applied during correction and SQLGlot validation.
+Dynamic engines use NullPool and explicit disposal. Connection timeout is five
+seconds. MySQL uses a read-only transaction, direct SELECT grants, a 10-second
+SELECT timeout, network timeouts and the shared 10,000-row cap. Provision
+dedicated least-privilege readers independently of application checks.
+
+External addresses are exact public IPv4 literals on 5432 or 3306. Hostnames,
+private networks and custom options are unsupported. Explicit local development
+permits 127.0.0.1 and also ports 55433 or 53306 respectively. Use TLS with
+identity verification externally. The local fixture exception is unsuitable for
+remote traffic. Keep SOURCE_KEY and reader credentials out of Git.
+
+For tests/integration/test_external_sources.py provision disposable PostgreSQL
+on 55433 and MySQL on 53306, both with database fixture and a non-admin reader
+named reader. As the isolated fixture owner, create sales (units INTEGER) and
+insert two rows of 42 and 58. Grant reader only SELECT on that table and set
+PHASE14_TEST_PASSWORD to its temporary password for the test process.
+Run separately from Playwright, which uses the same PostgreSQL port.
+The original regression tests also require separate auth and sample business
+databases, including 1,500 synthetic sales records with positive revenue.

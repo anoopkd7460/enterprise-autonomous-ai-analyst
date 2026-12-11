@@ -256,7 +256,7 @@ def list_resources(
                 or "Document metadata unavailable"
             )
 
-        elif resource.resource_type == ResourceType.SQL_TABLE.value:
+        elif resource.resource_type in (ResourceType.SQL_TABLE.value, ResourceType.SOURCE.value):
 
             name = resource.resource_key
 

@@ -2,6 +2,8 @@
 """Secure PostgreSQL execution for authorized SQL analysis."""
 
 import re
+from contextlib import nullcontext
+from app.database.sources import connect, current, describe
 from collections.abc import Collection
 
 import pandas as pd
@@ -34,6 +36,12 @@ def normalize_allowed_tables(
         raise SQLPolicyError(
             "SQL authorization context is required"
         )
+
+    source = current.get()
+    if source:
+        if frozenset(allowed_tables) != source.allowed:
+            raise SQLPolicyError("Invalid source scope")
+        return source.allowed
 
     normalized = set()
 
@@ -68,6 +76,12 @@ def get_authorized_schema(
     allowed = normalize_allowed_tables(
         allowed_tables
     )
+
+    source = current.get()
+    if source:
+        if allowed != source.allowed:
+            raise SQLPolicyError("Invalid source scope")
+        return describe(source)
 
     inspector = inspect(engine)
     descriptions = []
@@ -114,17 +128,27 @@ def execute_authorized_sql(
         allowed_tables
     )
 
-    referenced = validate_sql_query(
-        query,
-        allowed,
-    )
+    source = current.get()
+    if source and source.engine == "mysql":
+        validate_sql_query(query, allowed, dialect="mysql", namespace=source.database)
+        with connect(source) as connection:
+            tables = inspect(connection).get_table_names(schema=source.database)
+            if not set(source.tables) <= set(tables):
+                raise SQLPolicyError("Invalid physical table")
+            with connection.execution_options(stream_results=True).exec_driver_sql(query) as cursor:
+                rows = cursor.fetchmany(MAX_RESULT_ROWS + 1)
+                if len(rows) > MAX_RESULT_ROWS:
+                    raise SQLPolicyError("SQL result exceeds the permitted row limit")
+                return pd.DataFrame.from_records(rows, columns=list(cursor.keys()))
 
-    with engine.connect() as connection:
-        with connection.begin():
+    referenced = validate_sql_query(query, allowed)
+    with (connect(source) if source else engine.connect()) as connection:
+        with (nullcontext() if source else connection.begin()):
 
-            connection.execute(
-                text("SET TRANSACTION READ ONLY")
-            )
+            if not source:
+                connection.execute(
+                    text("SET TRANSACTION READ ONLY")
+                )
 
             connection.execute(
                 text(

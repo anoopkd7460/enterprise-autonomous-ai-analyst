@@ -23,6 +23,7 @@ UserRole = Literal[
 ]
 
 ManagedResourceType = Literal[
+    "source",
     "sql_table",
     "document",
     "dataset",

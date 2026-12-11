@@ -58,6 +58,9 @@ $config = @{
     GROQ_API_KEY = "e2e-disabled-provider-key"
 
     E2E_PROVIDER_MODE = "deterministic"
+    SOURCE_TARGETS = "postgresql:127.0.0.1:55433:e2e_business:business_reader"
+    SOURCE_LOCAL_DEV = "1"
+    SOURCE_KEY = (& $python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
     PYTHONPATH = $backend
     PYTHONNOUSERSITE = "1"
     PYTHONDONTWRITEBYTECODE = "1"

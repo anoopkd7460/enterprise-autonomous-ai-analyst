@@ -6,6 +6,8 @@ agent without needing direct Python access to this codebase.
 """
 
 import json
+from uuid import UUID
+from app.api.source_routes import selected
 
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -98,6 +100,8 @@ def analyze(
         ),
     ] = None,
     allowed_tables: frozenset[str] = Depends(get_allowed_sql_tables),
+    source_id: Annotated[UUID | None, Form()] = None,
+    session: Session = Depends(get_auth_session),
     allowed_document_ids: frozenset[str] = Depends(get_allowed_document_ids),
 ) -> AnalyzeResponse:
     """
@@ -221,12 +225,13 @@ def analyze(
 
         # Run AI workflow
 
-        result = analyze_with_details(
-            question,
-            dataframe=dataframe,
-            allowed_tables=allowed_tables,
-            allowed_document_ids=allowed_document_ids,
-        )
+        with selected(session, current_user, source_id, allowed_tables) as scope:
+            result = analyze_with_details(
+                question,
+                dataframe=dataframe,
+                allowed_tables=scope,
+                allowed_document_ids=allowed_document_ids,
+            )
 
         answer = result["final_answer"]
 

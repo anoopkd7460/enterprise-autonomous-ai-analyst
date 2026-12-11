@@ -105,8 +105,11 @@ def _validate_functions(tree: exp.Expression) -> None:
 def validate_sql_query(
     query: str,
     allowed_tables: Collection[str],
+    *,
+    dialect: str = "postgres",
+    namespace: str = "public",
 ) -> set[str]:
-    """Validate a single authorized PostgreSQL read query."""
+    """Validate one analytical query in its server-selected dialect."""
 
     if not isinstance(query, str) or not query.strip():
         raise SQLPolicyError("Empty SQL query")
@@ -119,6 +122,15 @@ def validate_sql_query(
             "No authorized SQL tables"
         )
 
+    if dialect not in {"postgres", "mysql"} or not TABLE_PATTERN.fullmatch(namespace):
+        raise SQLPolicyError("Unsupported dialect or namespace")
+    # Reject executable comments and session state before parsing MySQL.
+    if dialect == "mysql" and (
+        re.search(r"[/][*]|[#@;\\]|--|:=|\b(into|outfile|dumpfile|procedure|lock|handler|sql_calc_found_rows)\b", query.rstrip().removesuffix(";"), re.I)
+        or any(any(c.isupper() for c in name) for name in allowed_tables)
+    ):
+        raise SQLPolicyError("Unsupported MySQL expression")
+
     allowed = {
         name.strip().lower()
         for name in allowed_tables
@@ -128,7 +140,7 @@ def validate_sql_query(
     try:
         statements = sqlglot.parse(
             query,
-            read="postgres",
+            read=dialect,
             error_level=ErrorLevel.RAISE,
         )
     except (SqlglotError, ValueError) as exc:
@@ -233,8 +245,14 @@ def validate_sql_query(
                 schema = (
                     _identifier_name(schema_node)
                     if schema_node is not None
-                    else "public"
+                    else namespace
                 )
+
+                if dialect == "mysql" and (
+                    schema != namespace or source.name != table_name
+                    or (source.db and source.db != namespace)
+                ):
+                    raise SQLPolicyError("Invalid MySQL table reference")
 
                 identifier = f"{schema}.{table_name}"
 

@@ -1,3 +1,4 @@
+import { isResourceId } from "@/lib/upload-validation";
 
 import "server-only";
 
@@ -131,7 +132,7 @@ export async function parseAnalysisRequest(
   }
 
   for (const key of incoming.keys()) {
-    if (key !== "question" && key !== "file") {
+    if (key !== "question" && key !== "file" && key !== "source_id") {
       throw new BackendError(
         400,
         "Unexpected analysis request field.",
@@ -162,6 +163,13 @@ export async function parseAnalysisRequest(
   }
 
   const outgoing = new FormData();
+  const source = incoming.get("source_id");
+  if (source !== null) {
+    if (incoming.getAll("source_id").length !== 1 || typeof source !== "string" || !isResourceId(source)) {
+      throw new BackendError(400, "Invalid source identifier.");
+    }
+    outgoing.set("source_id", source);
+  }
 
   outgoing.set(
     "question",

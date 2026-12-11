@@ -9,7 +9,7 @@ A multi-agent AI analytics platform that converts natural-language business ques
 - Supervisor-based workflows and evidence synthesis.
 - Hybrid RAG using ChromaDB, BM25, RRF, and optional reranking.
 - Pandas-based deterministic analytics.
-- PostgreSQL-backed authentication and business data.
+- PostgreSQL authentication and authorized PostgreSQL/MySQL business sources.
 - JWT authentication and Argon2 password hashing.
 - Role-based and resource-level authorization.
 - Next.js frontend with interactive visualizations.
@@ -25,7 +25,7 @@ A multi-agent AI analytics platform that converts natural-language business ques
 | Backend | Python 3.12, FastAPI |
 | AI | Groq, LangChain, LangGraph |
 | Analytics | Pandas, NumPy |
-| Database | PostgreSQL, SQLAlchemy |
+| Database | PostgreSQL, MySQL, SQLAlchemy |
 | Retrieval | ChromaDB, BM25, Sentence Transformers |
 | Security | JWT, Argon2, RBAC |
 | Optional Cache | Redis |
@@ -46,7 +46,7 @@ A multi-agent AI analytics platform that converts natural-language business ques
       |
     LangGraph Workflow
       |
-      +-- SQL Agent --> PostgreSQL
+      +-- SQL Agent --> PostgreSQL or MySQL
       +-- Document Agent --> Hybrid RAG --> ChromaDB
       +-- Analytics Agent --> Pandas
       |
@@ -83,10 +83,12 @@ Administrative privileges do not automatically grant access to every resource.
 Prerequisites: Python 3.12, Node.js, npm, Docker, Git, Groq credentials,
 and provisioned PostgreSQL databases.
 
-For a fresh checkout of the Phase 13 feature branch:
+For a fresh checkout, start with the Phase 13 base and apply the Phase 14 bundle before installing dependencies:
 
     git clone --branch feature/phase-13-auth-authorization https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst.git
     cd enterprise-autonomous-ai-analyst
+    git switch -c feature/phase-14-enterprise-data-sources
+    git pull --ff-only "$HOME\Downloads\Phase14.bundle" feature/phase-14-enterprise-data-sources
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     python -m pip install -r backend/requirements.txt
@@ -101,7 +103,7 @@ Configure private .env and .env.postgres files.
 Never commit credentials or JWT secrets.
 
 The existing environment example contains historical SQLite configuration.
-The current business database uses PostgreSQL.
+The default business database uses PostgreSQL.
 
 Review backend/scripts for database provisioning and migration utilities.
 Database roles, tables, and initial users must exist before authentication.
@@ -139,6 +141,39 @@ The backend is accessed internally through the Compose network.
 PostgreSQL is provisioned separately.
 Redis is disabled in the current authenticated Compose configuration.
 
+## External business databases
+
+Use a dedicated SELECT-only account. Provision the existing auth database first.
+From the repository root, install the pinned backend dependencies and run the
+additive migration against the intended auth database before opening Resources.
+
+    .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+    Push-Location backend
+    try { ..\.venv\Scripts\python.exe -m scripts.init_sources } finally { Pop-Location }
+
+Set a stable, private SOURCE_KEY in the backend environment. Generate a Fernet
+key once and retain it separately from database backups. A new key makes
+existing credentials unreadable. Never paste keys into issues or logs.
+For a disposable PowerShell session only, generate an ephemeral key with
+
+    $env:SOURCE_KEY = & .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+SOURCE_TARGETS is a comma-separated list of exact engine:IPv4:port:database:username
+tuples without spaces. The default list is empty. For a local test pair only
+
+    $env:APP_ENV = "development"
+    $env:SOURCE_LOCAL_DEV = "1"
+    $env:SOURCE_TARGETS = "postgresql:127.0.0.1:55433:fixture:reader,mysql:127.0.0.1:53306:fixture:reader"
+
+Start the backend in the configured environment. Public targets require a
+trusted PEM CA file at SOURCE_CA_FILE and certificates valid for the supplied
+IP address. Mount that file inside the container when applicable. Local
+loopback is for development/test processes on the database host only.
+
+Use **Resources → Manage business databases** to test and register the reader.
+Grant the resulting resource to analysts. Select it under **Analysis → Business database**.
+See [connection and API rules](docs/architecture.md#business-source-contract).
+
 ## Testing
 
 From the backend directory:
@@ -160,12 +195,18 @@ From the repository root, after installing Playwright Chromium:
 
 | Test Suite | Passing Tests |
 |---|---:|
-| Backend | 576 |
+| Backend | 598 |
 | Frontend | 922 |
-| Browser E2E | 52 |
-| Total | 1550 |
+| Browser E2E | 53 |
+| Total | 1573 |
 
-The backend count includes 191 dedicated security tests.
+The backend count includes 211 dedicated security tests. Verification used
+Python 3.12, PostgreSQL 16.2, MySQL 8.4.13, Chromium, a standalone Next.js
+Webpack build and deterministic model responses on Linux. The Windows
+PowerShell/Docker launchers, public TLS endpoints and live Groq were not exercised.
+The two external-source integration cases skip without PHASE14_TEST_PASSWORD.
+Use only disposable local databases for this suite. See the fixture requirements
+in [the architecture guide](docs/architecture.md#business-source-contract).
 
 ## Development Status
 
@@ -174,8 +215,9 @@ The backend count includes 191 dedicated security tests.
 - Phase 12: Hybrid RAG.
 - Phase 13: Authentication, authorization, Next.js frontend,
   administrative workflows, testing, and containerization.
+- Phase 14: Resource-scoped PostgreSQL and MySQL business analysis.
 
-The Phase 13 architecture has been verified locally.
+The Phase 14 architecture has been verified locally.
 Public cloud deployment of the updated architecture remains unverified.
 
 ## Documentation
