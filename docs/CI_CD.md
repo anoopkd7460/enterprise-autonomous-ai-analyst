@@ -139,3 +139,65 @@ Phase 17: AWS EC2 Deployment.
 
 No Kubernetes, Jenkins or additional infrastructure is
 introduced by this phase.
+
+
+## Isolated Backend CI Environment
+
+The first GitHub Actions execution failed during Pytest
+initialization because AUTH_OWNER_PASSWORD was missing.
+
+The workflow now generates temporary test-only credentials
+for each backend CI execution:
+
+- AUTH_OWNER_PASSWORD
+- BUSINESS_READER_PASSWORD
+- JWT_SECRET_KEY
+- SOURCE_KEY
+
+Sensitive generated values are masked in GitHub Actions logs.
+
+APP_ENV is set to test, database hosts point to loopback,
+and Redis is disabled.
+
+No production credentials or local environment files are
+uploaded to GitHub.
+
+The existing authentication and database validation logic
+remains unchanged.
+
+### Local Verification Baseline
+
+- Backend: 596 passed, 2 skipped.
+- Frontend: 922 passed across 43 test files.
+- Total: 1518 passing tests.
+- Frontend lint: passed.
+- Frontend typecheck: passed.
+- Frontend production build: passed.
+
+### First Remote CI Execution
+
+Commit: 998db32
+
+- Frontend quality and tests: passed.
+- Backend Docker build: passed.
+- Frontend Docker build: passed.
+- Docker Compose validation: passed.
+- Backend tests: failed during configuration initialization.
+- CI Quality Gate: correctly rejected the failed backend job.
+
+### External Database Integration Tests
+
+Two tests in tests/integration/test_external_sources.py
+require an isolated database pair.
+
+PHASE14_TEST_PASSWORD is intentionally not configured in
+the standard CI environment.
+
+These tests retain their existing conditional skip behavior.
+Live database integration and browser E2E verification are
+not covered by the standard CI workflow.
+
+The temporary CI credentials initialize application settings;
+they do not provision actual PostgreSQL or MySQL accounts.
+
+Remote verification of the corrected workflow is pending.

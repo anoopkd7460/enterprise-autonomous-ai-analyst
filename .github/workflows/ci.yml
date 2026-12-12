@@ -67,6 +67,44 @@ jobs:
       - name: Python syntax validation
         run: python -m compileall -q app tests
 
+      - name: Configure isolated backend test environment
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import secrets
+          from cryptography.fernet import Fernet
+
+          values = {
+              "APP_ENV": "test",
+              "AUTH_OWNER_PASSWORD": secrets.token_urlsafe(32),
+              "BUSINESS_READER_PASSWORD": secrets.token_urlsafe(32),
+              "JWT_SECRET_KEY": secrets.token_urlsafe(48),
+              "SOURCE_KEY": Fernet.generate_key().decode(),
+              "AUTH_DB_HOST": "127.0.0.1",
+              "AUTH_DB_PORT": "55432",
+              "AUTH_DB_NAME": "analyst_auth",
+              "BUSINESS_DB_HOST": "127.0.0.1",
+              "BUSINESS_DB_PORT": "55432",
+              "REDIS_ENABLED": "false",
+          }
+
+          sensitive = {
+              "AUTH_OWNER_PASSWORD",
+              "BUSINESS_READER_PASSWORD",
+              "JWT_SECRET_KEY",
+              "SOURCE_KEY",
+          }
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as file:
+              for name, value in values.items():
+                  if name in sensitive:
+                      print(f"::add-mask::{value}")
+                  file.write(f"{name}={value}\n")
+
+          print("Isolated CI test configuration initialized.")
+          PY
+
       - name: Execute backend tests
         run: |
           python -m pytest -q \
