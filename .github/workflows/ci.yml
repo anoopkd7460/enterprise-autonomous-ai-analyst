@@ -77,6 +77,14 @@ jobs:
 
           values = {
               "APP_ENV": "test",
+              "OPENAI_API_KEY": "ci-test-only-not-a-real-key",
+              "GROQ_API_KEY": "ci-test-only-not-a-real-key",
+              "OPENAI_BASE_URL": "http://127.0.0.1:9/v1",
+              "GROQ_BASE_URL": "http://127.0.0.1:9/openai/v1",
+              "LLM_MODEL": "openai/gpt-oss-20b",
+              "HF_HUB_OFFLINE": "1",
+              "TRANSFORMERS_OFFLINE": "1",
+              "ANONYMIZED_TELEMETRY": "false",
               "AUTH_OWNER_PASSWORD": secrets.token_urlsafe(32),
               "BUSINESS_READER_PASSWORD": secrets.token_urlsafe(32),
               "JWT_SECRET_KEY": secrets.token_urlsafe(48),
