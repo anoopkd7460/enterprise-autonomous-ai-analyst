@@ -21,6 +21,7 @@ class RetrievedChunk:
     chunk_id: str
     text: str
     source: str
+    resource_id: str | None = None
 
 
 def load_chroma_chunks(
@@ -62,6 +63,7 @@ def load_chroma_chunks(
                 RetrievedChunk(
                     chunk_id=str(chunk_id),
                     text=text,
+                    resource_id=(meta or {}).get("resource_id"),
                     source=str(
                         (meta or {}).get("source", "unknown")
                     ),
