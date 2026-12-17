@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 from app.api.vedaro_private import router
+from app.api.vedaro_rag import router as rag_router
 
 app = FastAPI(
     title="Vedaro Private Analyst",
@@ -11,3 +12,4 @@ app = FastAPI(
 )
 
 app.include_router(router)
+app.include_router(rag_router)
