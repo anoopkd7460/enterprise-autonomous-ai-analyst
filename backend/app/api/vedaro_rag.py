@@ -47,8 +47,12 @@ def retrieve(payload: RetrievalRequest):
             candidate_k=10,
         )
 
+        if any(chunk.resource_id not in allowed for chunk in chunks):
+            raise ValueError("Unauthorized evidence")
+
         evidence = [
             {
+                "resource_id": chunk.resource_id,
                 "chunk_id": chunk.chunk_id,
                 "source": chunk.source,
                 "text": chunk.text[:2500],
