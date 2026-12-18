@@ -172,7 +172,24 @@ Pytest reported one AnyIO plugin deprecation warning about CallSpec2.
 The README's 1,573 total includes 53 separate Playwright cases. This CI
 run did not exercise browser E2E, live LLMs or production services.
 
-Manual dispatch starts validation only. No deployment job enforces approval.
-Before enabling production delivery, require a passing CI Quality Gate and
-explicit approval through a protected environment with an independent
-reviewer. Check external hosting integrations for automatic deployments.
+## Manual release approval
+
+Pushes, pull requests and blank manual inputs run the six CI checks only.
+Once this workflow is on the default branch, select Enterprise AI Analyst CI
+in Actions, choose Run workflow on main and enter the reviewed 40-character
+commit SHA in approval_sha. A new CI run must pass before the request is
+checked. A different ref or mismatched SHA fails before environment review.
+A newer push to main can cancel the pending run.
+
+Before using this for releases, configure Settings → Environments → production.
+Restrict deployments to main, require an independent reviewer, prevent
+self-review and disable administrator bypass where supported. Verify that a
+valid request waits for review and rejection blocks the job. Without these
+settings the manual request alone can pass. Never treat it as independent
+approval. Review external host auto-deploy settings separately.
+
+The approval job records the requester and commit in the run summary.
+It creates no GitHub deployment and executes no application code. Phase 17
+must use the exact approved SHA and require a successful release-approval
+result in the same run. Never deploy on the overall CI conclusion alone
+because approval jobs are skipped during ordinary CI.

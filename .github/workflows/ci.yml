@@ -12,6 +12,12 @@ on:
       - develop
       - 'feature/**'
   workflow_dispatch:
+    inputs:
+      approval_sha:
+        description: 'Optional manual release approval on main. Enter the full reviewed commit SHA or leave blank for CI only.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -355,3 +361,38 @@ jobs:
           done
 
           echo "All required CI jobs passed."
+
+  validate-request:
+    name: Validate approval request
+    needs: quality-gate
+    if: github.event_name == 'workflow_dispatch' && inputs.approval_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the reviewed main commit
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.approval_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main || "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Approval requires main and its exact full commit SHA."
+            exit 1
+          fi
+
+  release-approval:
+    name: Manual release approval
+    needs: validate-request
+    if: needs.validate-request.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - name: Record release candidate
+        env:
+          REQUESTED_BY: ${{ github.actor }}
+        run: |
+          printf 'Manual approval requested by %s for %s. No deployment performed.\n' \
+            "$REQUESTED_BY" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
