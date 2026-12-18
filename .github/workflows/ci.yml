@@ -214,6 +214,17 @@ jobs:
           python -m pytest -q -rs \
             --junitxml=backend-test-results.xml
 
+      - name: Run scripted analyst benchmark
+        run: python -m scripts.benchmark --output benchmark.json
+
+      - name: Upload scripted benchmark
+        if: always() && hashFiles('backend/benchmark.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: scripted-benchmark
+          path: backend/benchmark.json
+          retention-days: 14
+
       - name: Remove disposable databases
         if: always()
         run: docker rm -fv ci-db ci-pg ci-mysql || true
