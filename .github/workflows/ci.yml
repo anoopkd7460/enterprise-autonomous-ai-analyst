@@ -113,10 +113,104 @@ jobs:
           print("Isolated CI test configuration initialized.")
           PY
 
+      - name: Start disposable databases and initialize roles
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f ../.env.postgres' EXIT
+          for key in POSTGRES_PASSWORD BUSINESS_OWNER_PASSWORD MYSQL_ROOT_PASSWORD PHASE14_TEST_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            export "$key=$value"
+          done
+          echo "PHASE14_TEST_PASSWORD=$PHASE14_TEST_PASSWORD" >> "$GITHUB_ENV"
+          for key in POSTGRES_PASSWORD BUSINESS_OWNER_PASSWORD BUSINESS_READER_PASSWORD AUTH_OWNER_PASSWORD; do
+            printf '%s=%s\n' "$key" "${!key}" >> ../.env.postgres
+          done
+
+          docker run -d --name ci-db -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_USER=analyst_admin -e POSTGRES_PASSWORD postgres:17
+          docker run -d --name ci-pg -p 127.0.0.1:55433:5432 \
+            -e POSTGRES_DB=fixture -e POSTGRES_PASSWORD postgres:17
+          docker run -d --name ci-mysql -p 127.0.0.1:53306:3306 \
+            -e MYSQL_DATABASE=fixture -e MYSQL_ROOT_PASSWORD mysql:8.4
+
+          wait_for_database() {
+            for attempt in {1..60}; do
+              if docker exec "$@" >/dev/null 2>&1; then return 0; fi
+              sleep 2
+            done
+            echo "::error::$1 failed readiness check"
+            return 1
+          }
+          wait_for_database ci-db pg_isready -h 127.0.0.1 -U analyst_admin -d postgres
+          wait_for_database ci-pg pg_isready -h 127.0.0.1 -U postgres -d fixture
+          wait_for_database ci-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -h 127.0.0.1 -uroot fixture -e "SELECT 1"'
+
+          python -m scripts.setup_postgres_databases
+          python - <<'PY'
+          import os
+          import psycopg
+          from sqlalchemy import URL, create_engine
+          from app.auth.auth_db import init_auth_db
+          from scripts.init_resource_tables import initialize_resource_tables
+          from scripts.migrate_sqlite_to_postgres import define_sales_table
+
+          init_auth_db()
+          initialize_resource_tables()
+          engine = create_engine(URL.create(
+              "postgresql+psycopg", username="business_owner",
+              password=os.environ["BUSINESS_OWNER_PASSWORD"],
+              host="127.0.0.1", port=55432, database="analyst_business",
+          ))
+          with engine.begin() as conn:
+              conn.exec_driver_sql("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+              conn.exec_driver_sql("GRANT USAGE ON SCHEMA public TO business_reader")
+              _, sales = define_sales_table()
+              sales.create(conn)
+              conn.exec_driver_sql("""
+                  INSERT INTO public.sales (date, region, product, units_sold, revenue)
+                  SELECT DATE '2024-01-01' + mod(i,365),
+                         (ARRAY['North','South','East','West'])[1 + mod(i,4)],
+                         'Product ' || mod(i,10), 1 + mod(i,20), 100 * (1 + mod(i,20))
+                  FROM generate_series(1,1500) AS s(i)
+              """)
+              conn.exec_driver_sql("GRANT SELECT ON public.sales TO business_reader")
+          with psycopg.connect(host="127.0.0.1", port=55432, dbname="analyst_business",
+                               user="business_reader", password=os.environ["BUSINESS_READER_PASSWORD"]) as db:
+              assert db.execute("SELECT count(*) FROM public.sales").fetchone() == (1500,)
+              assert db.execute("""
+                  SELECT has_table_privilege('public.sales','INSERT,UPDATE,DELETE,TRUNCATE'),
+                         has_database_privilege('analyst_auth','CONNECT'),
+                         has_schema_privilege('public','CREATE')
+              """).fetchone() == (False, False, False)
+          PY
+          python -m scripts.init_sources
+
+          docker exec -i ci-pg psql -v ON_ERROR_STOP=1 -U postgres -d fixture <<SQL
+          CREATE ROLE reader LOGIN PASSWORD '$PHASE14_TEST_PASSWORD';
+          REVOKE ALL ON DATABASE fixture FROM PUBLIC;
+          GRANT CONNECT ON DATABASE fixture TO reader;
+          CREATE TABLE public.sales (units INTEGER);
+          INSERT INTO public.sales VALUES (42),(58);
+          GRANT SELECT ON public.sales TO reader;
+          SQL
+          docker exec -i ci-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot fixture' <<SQL
+          CREATE USER 'reader'@'%' IDENTIFIED BY '$PHASE14_TEST_PASSWORD';
+          CREATE TABLE sales (units INTEGER);
+          INSERT INTO sales VALUES (42),(58);
+          GRANT SELECT ON fixture.sales TO 'reader'@'%';
+          SQL
+
       - name: Execute backend tests
         run: |
-          python -m pytest -q \
+          python -m pytest -q -rs \
             --junitxml=backend-test-results.xml
+
+      - name: Remove disposable databases
+        if: always()
+        run: docker rm -fv ci-db ci-pg ci-mysql || true
 
       - name: Upload backend test results
         if: always()
