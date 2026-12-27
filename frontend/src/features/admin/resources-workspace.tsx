@@ -1,4 +1,5 @@
 ﻿"use client";
+import { BusinessSources } from "./business-sources";
 
 import { useCallback, useState } from "react";
 import {
@@ -10,7 +11,7 @@ import {
   action, field, heading, ManagementHeader, Records, secondary, useAdminChange, useAdminPage,
 } from "./management";
 
-const kinds = { sql_table: "SQL table", document: "Document", dataset: "Dataset" };
+const kinds = { source: "Database", sql_table: "SQL table", document: "Document", dataset: "Dataset" };
 
 function AccessPanel({ resource, busy, change }: {
   resource: ManagedResource;
@@ -84,6 +85,7 @@ export function ResourcesWorkspace() {
     <ManagementHeader title="Control data access." busy={busy} notice={notice}>
       Review ownership and explicit grants. Administrators need ownership or a grant to read resource content.
     </ManagementHeader>
+    <BusinessSources changed={() => page.go()} />
     <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className="editorial-card min-w-0 p-5 sm:p-6">
         <h2 className={heading}>Resource directory</h2>

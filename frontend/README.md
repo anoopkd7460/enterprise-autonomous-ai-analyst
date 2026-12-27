@@ -72,7 +72,7 @@ Numerical values originate from backend analytical results.
 
 Verified frontend baseline: 922 passing tests.
 
-The isolated Playwright suite contains 52 passing browser tests.
+The isolated Playwright suite contains 53 passing browser tests.
 
 Run E2E tests from the repository root:
 
@@ -92,3 +92,14 @@ Verified local frontend image size: approximately 385 MB.
 - [Root README](../README.md)
 - [System Architecture](../docs/architecture.md)
 - [Development Instructions](AGENTS.md)
+
+## Business database selection
+
+Open Resources as an administrator and expand Manage business databases.
+Enter an operator-approved IPv4 destination and a restricted reader. Supply
+lower-case table names separated by commas. Test connection checks the schema
+and clears the password. Re-enter it to register. Use the existing grant panel
+to share that fixed set of tables. Owners can rotate passwords and disable
+sources. Analysis offers only readable, enabled sources plus the default.
+Changing selection clears the previous result. The BFF forwards only the selected
+UUID with the question and any uploaded file.

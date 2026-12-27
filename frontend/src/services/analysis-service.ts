@@ -29,6 +29,7 @@ export async function runAnalysis(
   }
 
   const form = new FormData();
+  if (input.source_id) form.set("source_id", input.source_id);
 
   form.set(
     "question",

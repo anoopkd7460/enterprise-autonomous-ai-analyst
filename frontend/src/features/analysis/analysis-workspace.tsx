@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { SourcePicker } from "@/features/admin/business-sources";
 
 import {
   AnalysisForm,
@@ -13,6 +15,7 @@ import {
 } from "@/features/analysis/hooks/use-analysis";
 
 export function AnalysisWorkspace() {
+  const [source, setSource] = useState("");
   const {
     status,
     result,
@@ -41,6 +44,7 @@ export function AnalysisWorkspace() {
         </p>
 
       </header>
+      <SourcePicker value={source} disabled={isRunning} change={id => { reset(); setSource(id); }} />
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,0.85fr)_minmax(0,1.4fr)]">
 
@@ -48,7 +52,7 @@ export function AnalysisWorkspace() {
 
           <AnalysisForm
             isRunning={isRunning}
-            onSubmit={submit}
+            onSubmit={input => submit(source ? { ...input, source_id: source } : input)}
           />
 
         </div>

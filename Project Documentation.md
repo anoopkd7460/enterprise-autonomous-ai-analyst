@@ -58,16 +58,17 @@ Application code and database privileges enforce security.
 | Phase 11 | Advanced agentic workflows |
 | Phase 12 | Hybrid RAG |
 | Phase 13 | Authentication, authorization, frontend and containerization |
+| Phase 14 | Authorized PostgreSQL and MySQL business sources |
 
 ## Verification
 
-1550 automated tests passed:
+1573 automated tests passed:
 
-- 576 backend tests.
+- 598 backend tests.
 - 922 frontend tests.
-- 52 browser E2E tests.
+- 53 browser E2E tests.
 
-The Phase 13 architecture is locally verified.
+The Phase 14 architecture is locally verified.
 Public deployment of the updated architecture remains unverified.
 
 ## Documentation

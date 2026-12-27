@@ -34,6 +34,7 @@ export interface UserListResponse extends PageMetadata {
 
 export type ManagedResourceType =
   | "sql_table"
+  | "source"
   | "document"
   | "dataset";
 

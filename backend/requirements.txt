@@ -129,3 +129,6 @@ psycopg==3.3.9
 psycopg-binary==3.3.9
 sqlglot==30.35.0
 pwdlib[argon2]==0.4.2
+
+PyMySQL==1.2.4
+cryptography==50.0.0

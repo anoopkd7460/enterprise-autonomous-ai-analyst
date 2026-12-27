@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from app.llm.client import chat
+from app.database.sources import current
 from app.security.sql_execution import (
     execute_authorized_sql,
     get_authorized_schema,
@@ -33,6 +34,15 @@ Rules:
 - Use the reporting year supplied by the user.
 - Do not invent unavailable schema information.
 """
+
+
+def _sql_prompt() -> str:
+    source = current.get()
+    if source and source.engine == "mysql":
+        return SQL_SYSTEM_PROMPT.replace("PostgreSQL", "MySQL 8") + (
+            "Use exact lower-case table names. Avoid comments and session variables."
+        )
+    return SQL_SYSTEM_PROMPT
 
 
 EXPLAIN_SYSTEM_PROMPT = """
@@ -113,7 +123,7 @@ def _generate_sql_from_schema(
 
     sql = _clean_sql(
         chat(
-            SQL_SYSTEM_PROMPT,
+            _sql_prompt(),
             prompt,
         )
     )
@@ -180,7 +190,7 @@ def generate_sql_with_retry(
 
             sql = _clean_sql(
                 chat(
-                    SQL_SYSTEM_PROMPT,
+                    _sql_prompt(),
                     fix_prompt,
                 )
             )
