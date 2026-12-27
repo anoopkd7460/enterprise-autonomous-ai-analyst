@@ -1,7 +1,14 @@
 name: enterprise-analyst
 
+x-default-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
+    logging: *default-logging
     image: postgres:17
     restart: unless-stopped
     env_file:
@@ -63,6 +70,7 @@ services:
       - private
 
   api:
+    logging: *default-logging
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -99,6 +107,7 @@ services:
       - egress
 
   frontend:
+    logging: *default-logging
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -126,6 +135,7 @@ services:
       - private
 
   caddy:
+    logging: *default-logging
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
