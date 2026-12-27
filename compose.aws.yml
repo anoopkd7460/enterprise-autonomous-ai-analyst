@@ -26,6 +26,7 @@ services:
       dockerfile: Dockerfile
     restart: "no"
     env_file:
+      - .env.pgadmin
       - .env.postgres
     environment:
       POSTGRES_HOST: postgres
