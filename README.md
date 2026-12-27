@@ -98,7 +98,7 @@ The LLM is responsible for intent understanding, planning, SQL generation, tool 
 | 14 | Resource-scoped PostgreSQL and MySQL business sources | Complete |
 | 15 | GitHub Actions CI/CD, automated quality gates and Docker build validation | Complete |
 | 16 | AI evaluation and benchmarking for routing, SQL, retrieval, analytics, latency, tokens, cost and retry diagnostics | Complete |
-| 17 | AWS EC2 deployment and production operations | Pending |
+| 17 | AWS EC2 deployment and production operations | In progress; cloud provisioning pending |
 
 ## Phase 16: Evaluation and Benchmarking
 
@@ -128,7 +128,7 @@ The seven-case scripted result is a deterministic regression check against fixed
 
 ## Current Development and Deployment Status
 
-The current default branch contains the integrated Phase 14, Phase 15, and Phase 16 work. The old Streamlit/Render deployment belongs to V1 and must not be confused with the current Next.js + FastAPI runtime. Phase 17 will cover deployment of the current architecture to AWS EC2; that deployment has not yet been verified.
+The current default branch contains the integrated Phase 14, Phase 15, and Phase 16 work. The old Streamlit/Render deployment belongs to V1 and must not be confused with the current Next.js + FastAPI runtime. Phase 17 implementation has started with an EC2 Docker Compose topology, private service networking, persistent storage, Caddy HTTPS, and exact-SHA deployment checks. AWS resource provisioning and public deployment remain pending.
 
 ---
 
