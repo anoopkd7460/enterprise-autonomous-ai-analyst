@@ -256,7 +256,7 @@ Attach this role to the EC2 instance using an instance profile. If you use a cus
 
 ## Secure Parameter Store configuration
 
-Create four **SecureString** parameters in Systems Manager Parameter Store. The values are JSON objects. Generate strong unique passwords and secrets locally; never paste real values into GitHub, this repository, or chat.
+Create four **SecureString** parameters in Systems Manager Parameter Store. The values are JSON objects. Generate strong unique passwords and secrets locally; never paste real values into GitHub, this repository, or chat. For database passwords and the JWT signing secret, use cryptographically random hex strings (for example, `openssl rand -hex 32`); this avoids shell and Docker env-file quoting edge cases. Generate `SOURCE_KEY` with the Fernet command shown above.
 
 | Parameter name | JSON keys |
 |---|---|
@@ -308,12 +308,13 @@ After creating the instance and attaching its role:
 
        sudo bash scripts/bootstrap-ec2.sh
 
-4. Verify the SSM agent is online in Systems Manager → Fleet Manager / Managed nodes.
-5. Verify the instance profile identity:
+4. Set EC2 instance metadata options to **IMDSv2 required**; the deployment scripts use IMDSv2 to discover the instance region.
+5. Verify the SSM agent is online in Systems Manager → Fleet Manager / Managed nodes.
+6. Verify the instance profile identity:
 
        sudo -u analyst aws sts get-caller-identity
 
-6. Verify Docker and Compose:
+7. Verify Docker and Compose:
 
        sudo -u analyst docker version
        sudo -u analyst docker compose version
@@ -377,6 +378,19 @@ Add this inline policy to the EC2 instance role only after creating your private
 ```
 
 The `scripts/backup-postgres-to-s3.sh BUCKET_NAME` helper exports the two PostgreSQL databases to a temporary owner-only directory and uploads encrypted objects using SSE-S3. It does not back up ChromaDB. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
+
+To schedule the database backup daily at 02:30 UTC after validating the manual backup and restore rehearsal:
+
+    sudo install -d -m 0750 -o root -g analyst /etc/enterprise-analyst
+    echo 'S3_BUCKET=YOUR_PRIVATE_BUCKET' | sudo tee /etc/enterprise-analyst/backup.env
+    sudo chown root:analyst /etc/enterprise-analyst/backup.env
+    sudo chmod 0640 /etc/enterprise-analyst/backup.env
+    sudo install -m 0644 infra/enterprise-analyst-backup.service /etc/systemd/system/
+    sudo install -m 0644 infra/enterprise-analyst-backup.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now enterprise-analyst-backup.timer
+
+Check the first run with `systemctl start enterprise-analyst-backup.service` and `journalctl -u enterprise-analyst-backup.service`. The timer backs up PostgreSQL only; ChromaDB still needs a separately tested snapshot/backup procedure.
 
 For a restore rehearsal, download one dump to a protected temporary location, create an isolated test database, and restore into that database (never overwrite the production database during the rehearsal):
 
