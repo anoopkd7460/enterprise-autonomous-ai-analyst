@@ -1,4 +1,4 @@
-import importlib
+import pytest
 
 from scripts import setup_postgres_databases as bootstrap
 
@@ -55,9 +55,5 @@ def test_database_bootstrap_rejects_missing_secrets(monkeypatch, tmp_path):
     ):
         monkeypatch.delenv(key, raising=False)
 
-    try:
+    with pytest.raises(ValueError, match="Missing database credential variables"):
         bootstrap.load_credentials()
-    except ValueError as exc:
-        assert "Missing database credential variables" in str(exc)
-    else:
-        raise AssertionError("Missing database secrets must fail closed")
