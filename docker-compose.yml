@@ -1,36 +1,67 @@
 services:
-
-  api:
-    build: .
-    container_name: autonomous-ai-analyst-api
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
 
     ports:
-      - "8000:8000"
+      - "127.0.0.1:3000:3000"
+
+    environment:
+      NODE_ENV: production
+      BACKEND_API_URL: http://api:8000
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    expose:
+      - "8000"
+
+    env_file:
+      - .env
+      - .env.postgres
 
     environment:
       APP_ENV: production
 
-      REDIS_ENABLED: "true"
+      AUTH_DB_HOST: ${CONTAINER_AUTH_DB_HOST:-host.docker.internal}
+      AUTH_DB_PORT: ${CONTAINER_AUTH_DB_PORT:-55432}
+
+      BUSINESS_DB_HOST: ${CONTAINER_BUSINESS_DB_HOST:-host.docker.internal}
+      BUSINESS_DB_PORT: ${CONTAINER_BUSINESS_DB_PORT:-55432}
+
+      REDIS_ENABLED: "false"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      REDIS_CONNECT_TIMEOUT: "1.0"
-      REDIS_SOCKET_TIMEOUT: "1.0"
 
-    env_file:
-      - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
-    depends_on:
-      - redis
+    volumes:
+      - chroma_data:/app/data/processed/chroma_db
+
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-    container_name: autonomous-ai-analyst-redis
 
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
 
     volumes:
       - redis_data:/data
 
+    restart: unless-stopped
+
 volumes:
+  chroma_data:
   redis_data:

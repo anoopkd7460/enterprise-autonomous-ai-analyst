@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "enterprise-autonomous-ai-analyst"
+version = "0.1.0"
+description = "Enterprise Autonomous AI Analyst Platform"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [
+    ".",
+    "..",
+    "tests/unit",
+    "tests/integration",
+    "tests/security",
+    "tests/legacy",
+]
