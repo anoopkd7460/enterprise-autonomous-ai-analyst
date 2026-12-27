@@ -93,19 +93,21 @@ wait_healthy postgres
 wait_healthy api
 wait_healthy frontend
 
-APP_DOMAIN="$(sed -n 's/^APP_DOMAIN=//p' .env | head -n 1 | tr -d '"\r')"
+APP_PUBLIC_IP="$(sed -n 's/^APP_PUBLIC_IP=//p' .env | head -n 1 | tr -d '"\r')"
 APP_ORIGIN="$(sed -n 's/^APP_ORIGIN=//p' .env | head -n 1 | tr -d '"\r')"
-if [[ -z "$APP_DOMAIN" || ! "$APP_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
-  echo "APP_DOMAIN is missing or invalid." >&2
+if [[ -z "$APP_PUBLIC_IP" || ! "$APP_PUBLIC_IP" =~ ^[0-9a-fA-F:.]+$ ]]; then
+  echo "APP_PUBLIC_IP is missing or invalid." >&2
   exit 1
 fi
-if [[ "$APP_ORIGIN" != "https://$APP_DOMAIN" ]]; then
-  echo "APP_ORIGIN must exactly match https://APP_DOMAIN." >&2
+if [[ "$APP_ORIGIN" != "https://$APP_PUBLIC_IP" ]]; then
+  echo "APP_ORIGIN must exactly match https://APP_PUBLIC_IP." >&2
   exit 1
 fi
-
-curl --fail --silent --show-error --retry 12 --retry-delay 5 \
-  --retry-all-errors "https://$APP_DOMAIN/" >/dev/null
+if ! systemctl is-active --quiet nginx; then
+  echo "Host Nginx is not active. Complete scripts/setup-ip-https.sh first." >&2
+  exit 1
+fi
+curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "https://$APP_PUBLIC_IP/" >/dev/null
 
 echo "Deployment health checks passed for $APPROVED_SHA."
 echo "Persistent volumes were retained."
