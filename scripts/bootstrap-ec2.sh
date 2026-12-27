@@ -37,13 +37,18 @@ if [[ ! -d "$APP_DIR/.git" ]]; then
   sudo -u "$APP_USER" git clone "$REPOSITORY_URL" "$APP_DIR"
 fi
 
-git -C "$APP_DIR" config --global --add safe.directory "$APP_DIR"
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 
 if systemctl list-unit-files | grep -q '^amazon-ssm-agent.service'; then
   systemctl enable --now amazon-ssm-agent
+elif systemctl list-unit-files | grep -q '^snap.amazon-ssm-agent.amazon-ssm-agent.service'; then
+  systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
+elif command -v snap >/dev/null 2>&1; then
+  snap install amazon-ssm-agent --classic
+  systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
 else
-  echo "Amazon SSM Agent is not installed. Install/enable it before deployment." >&2
+  echo "Amazon SSM Agent is not installed and snap is unavailable." >&2
+  exit 1
 fi
 
 echo "EC2 host bootstrap complete."
