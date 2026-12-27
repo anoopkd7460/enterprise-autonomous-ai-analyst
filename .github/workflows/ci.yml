@@ -326,8 +326,8 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-validation-only
           E2E_POSTGRES_PASSWORD: ci-validation-only
-          APP_DOMAIN: analyst.example.com
-          APP_ORIGIN: https://analyst.example.com
+          APP_PUBLIC_IP: 203.0.113.10
+          APP_ORIGIN: https://203.0.113.10
         run: |
           touch .env .env.postgres .env.pgadmin .env.runtime
 
@@ -343,7 +343,7 @@ jobs:
           docker compose \
             --env-file .env -f compose.aws.yml config --quiet
 
-          for script in scripts/deploy-aws.sh scripts/bootstrap-ec2.sh scripts/backup-postgres-to-s3.sh scripts/backup-chroma-to-s3.sh scripts/backup-all-to-s3.sh scripts/load-ec2-region.sh; do
+          for script in scripts/deploy-aws.sh scripts/bootstrap-ec2.sh scripts/backup-postgres-to-s3.sh scripts/backup-chroma-to-s3.sh scripts/backup-all-to-s3.sh scripts/load-ec2-region.sh scripts/setup-ip-https.sh; do
             bash -n "$script"
           done
           python -m py_compile scripts/render-aws-secrets.py
@@ -357,7 +357,7 @@ jobs:
 
           root = Path.cwd()
           documents = [
-              {"APP_DOMAIN":"analyst.example.com","APP_ORIGIN":"https://analyst.example.com",
+              {"APP_PUBLIC_IP":"203.0.113.10","APP_ORIGIN":"https://203.0.113.10",
                "GROQ_API_KEY":"ci-placeholder","LLM_MODEL":"openai/gpt-oss-20b",
                "JWT_SECRET_KEY":"ci-placeholder","SOURCE_KEY":"ci-placeholder"},
               {"POSTGRES_PASSWORD":"ci-placeholder"},
