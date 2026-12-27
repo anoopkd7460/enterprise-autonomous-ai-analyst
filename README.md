@@ -4,7 +4,7 @@ An industry-oriented **AI Data Analyst platform** that converts natural-language
 
 The project began as a deployed **FastAPI + Streamlit** application and has evolved into a modular enterprise platform with a **Next.js/TypeScript frontend, Python/FastAPI backend, LangChain, LangGraph, hybrid RAG, PostgreSQL/MySQL integrations, resource-level authorization, Docker, CI/CD, and AI evaluation tooling**.
 
-> **Current codebase:** Phases 1–16 are implemented and integrated on the default branch. Phase 17 (AWS EC2 deployment) is pending. The original Render + Streamlit deployment is retained below as the historical V1 deployment reference.
+> **Current codebase:** Phases 1–16 are implemented and integrated on the default branch. Phase 17 implementation is in progress; AWS resource provisioning and public deployment remain pending. The original Render + Streamlit deployment is retained below as the historical V1 deployment reference.
 
 ---
 
@@ -125,6 +125,7 @@ The seven-case scripted result is a deterministic regression check against fixed
 - [Project overview](Project%20Documentation.md)
 - [Phase 11: Agentic workflows](docs/PHASE_11_ADVANCED_AGENTIC_WORKFLOWS.md)
 - [Phase 12: Advanced RAG](docs/PHASE_12_ADVANCED_RAG.md)
+- [Phase 17: AWS EC2 deployment](docs/PHASE_17_AWS_EC2_DEPLOYMENT.md)
 
 ## Current Development and Deployment Status
 
