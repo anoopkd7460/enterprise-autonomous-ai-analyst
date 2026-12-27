@@ -95,6 +95,7 @@ services:
         condition: service_completed_successfully
     networks:
       - private
+      - egress
 
   frontend:
     build:
@@ -146,6 +147,7 @@ services:
 networks:
   private:
     internal: true
+  egress:
   edge:
 
 volumes:
