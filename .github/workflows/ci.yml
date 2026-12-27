@@ -343,7 +343,9 @@ jobs:
           docker compose \
             --env-file .env -f compose.aws.yml config --quiet
 
-          bash -n scripts/deploy-aws.sh
+          bash -n scripts/deploy-aws.sh scripts/bootstrap-ec2.sh scripts/backup-postgres-to-s3.sh
+          python -m py_compile scripts/render-aws-secrets.py
+          python -m pytest -q backend/tests/test_phase17_secret_renderer.py
 
   quality-gate:
     name: CI Quality Gate
