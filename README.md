@@ -106,7 +106,7 @@ The repository includes a standalone benchmark runner at `backend/scripts/benchm
 
 Seven deterministic reference questions cover SQL, document retrieval, dataset analytics, and combined SQL + document requests. The scripted benchmark is executed in CI and produces a downloadable JSON artifact. The optional live mode sends benchmark prompts to the configured LLM provider and can report observed token usage and estimated cost.
 
-**Latest verified main-branch CI run:** [Run 50333602963](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/50333602963).
+**Latest verified rewritten-main CI run:** [Run 52106083784](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/52106083784) on commit `34d7eac7d7578cf97714fbfde38a0d34b1fb21da`; all six required CI jobs passed.
 
 - Backend: 610 tests passed.
 - Frontend: 922 tests passed.
