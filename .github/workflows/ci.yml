@@ -11,14 +11,6 @@ on:
       - main
       - develop
       - 'feature/**'
-  workflow_dispatch:
-    inputs:
-      approval_sha:
-        description: 'Optional manual release approval on main. Enter the full reviewed commit SHA or leave blank for CI only.'
-        required: false
-        type: string
-        default: ''
-
 permissions:
   contents: read
 
@@ -326,8 +318,10 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-validation-only
           E2E_POSTGRES_PASSWORD: ci-validation-only
+          APP_PUBLIC_IP: 1.1.1.1
+          APP_ORIGIN: https://1.1.1.1
         run: |
-          touch .env .env.postgres
+          touch .env .env.postgres .env.pgadmin .env.runtime
 
           docker compose \
             -f docker-compose.yml config --quiet
@@ -337,6 +331,46 @@ jobs:
 
           docker compose \
             -f compose.e2e.yml config --quiet
+
+          docker compose \
+            --env-file .env -f compose.aws.yml config --quiet
+
+          for script in scripts/deploy-aws.sh scripts/bootstrap-ec2.sh scripts/backup-postgres-to-s3.sh scripts/backup-chroma-to-s3.sh scripts/backup-all-to-s3.sh scripts/load-ec2-region.sh scripts/setup-ip-https.sh; do
+            bash -n "$script"
+          done
+          python -m py_compile scripts/render-aws-secrets.py
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          root = Path.cwd()
+          documents = [
+              {"APP_PUBLIC_IP":"1.1.1.1","APP_ORIGIN":"https://1.1.1.1",
+               "GROQ_API_KEY":"ci-placeholder","LLM_MODEL":"openai/gpt-oss-20b",
+               "JWT_SECRET_KEY":"ci-placeholder","SOURCE_KEY":"ci-placeholder"},
+              {"POSTGRES_PASSWORD":"ci-placeholder"},
+              {"BUSINESS_OWNER_PASSWORD":"ci-placeholder","BUSINESS_READER_PASSWORD":"ci-placeholder",
+               "AUTH_OWNER_PASSWORD":"ci-placeholder"},
+              {"BUSINESS_READER_PASSWORD":"ci-placeholder","AUTH_OWNER_PASSWORD":"ci-placeholder"},
+          ]
+          with tempfile.TemporaryDirectory() as directory:
+              temp = Path(directory)
+              inputs = []
+              for index, document in enumerate(documents):
+                  path = temp / f"input-{index}.json"
+                  path.write_text(json.dumps(document), encoding="utf-8")
+                  inputs.append(str(path))
+              subprocess.run([sys.executable, str(root / "scripts/render-aws-secrets.py"), *inputs],
+                             cwd=temp, check=True)
+              for name in (".env", ".env.pgadmin", ".env.postgres", ".env.runtime"):
+                  assert (temp / name).is_file()
+                  assert os.stat(temp / name).st_mode & 0o777 == 0o600
+          print("SSM secret renderer smoke test passed.")
+          PY
 
   quality-gate:
     name: CI Quality Gate
@@ -372,38 +406,3 @@ jobs:
           done
 
           echo "All required CI jobs passed."
-
-  validate-request:
-    name: Validate approval request
-    needs: quality-gate
-    if: github.event_name == 'workflow_dispatch' && inputs.approval_sha != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Verify the reviewed main commit
-        shell: bash
-        env:
-          REVIEWED_SHA: ${{ inputs.approval_sha }}
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_REF" != refs/heads/main || "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
-            echo "::error::Approval requires main and its exact full commit SHA."
-            exit 1
-          fi
-
-  release-approval:
-    name: Manual release approval
-    needs: validate-request
-    if: needs.validate-request.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment:
-      name: production
-      deployment: false
-    steps:
-      - name: Record release candidate
-        env:
-          REQUESTED_BY: ${{ github.actor }}
-        run: |
-          printf 'Manual approval requested by %s for %s. No deployment performed.\n' \
-            "$REQUESTED_BY" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
