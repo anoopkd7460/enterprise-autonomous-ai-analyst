@@ -134,26 +134,30 @@ services:
     networks:
       - private
 
-  caddy:
+  # Host Nginx terminates TLS; frontend is reachable only on loopback.
+  frontend:
     logging: *default-logging
-    image: caddy:2-alpine
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      NODE_ENV: production
+      BACKEND_API_URL: http://api:8000
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in .env}
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:8080:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
     depends_on:
-      frontend:
+      api:
         condition: service_healthy
     networks:
       - private
-      - edge
-
 networks:
   private:
     internal: true
@@ -163,5 +167,3 @@ networks:
 volumes:
   postgres_data:
   chroma_data:
-  caddy_data:
-  caddy_config:
