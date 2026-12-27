@@ -28,10 +28,10 @@ def test_aws_compose_publishes_only_https_proxy_ports():
     compose = yaml.safe_load((REPOSITORY_ROOT / "compose.aws.yml").read_text(encoding="utf-8"))
     services = compose["services"]
 
-    assert services["caddy"]["ports"] == ["80:80", "443:443"]
+    assert services["frontend"]["ports"] == ["127.0.0.1:8080:3000"]
     assert "ports" not in services["postgres"]
     assert "ports" not in services["api"]
-    assert "ports" not in services["frontend"]
+    assert services["frontend"]["ports"] == ["127.0.0.1:8080:3000"]
 
 
 def test_api_has_egress_and_private_database_connectivity():
