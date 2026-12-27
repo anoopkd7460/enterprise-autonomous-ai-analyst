@@ -201,3 +201,24 @@ The temporary CI credentials initialize application settings;
 they do not provision actual PostgreSQL or MySQL accounts.
 
 Remote verification of the corrected workflow is pending.
+
+
+### LLM Client Initialization in CI
+
+The second CI execution progressed beyond authentication
+initialization but failed because the OpenAI client
+required an API key during application import.
+
+The CI environment now supplies non-functional test-only
+OpenAI and Groq API key placeholders.
+
+Loopback API endpoints and offline model settings are
+configured to reduce unintended external requests.
+
+Actual network isolation depends on whether application
+clients honor these settings. Existing test mocks remain
+necessary.
+
+No production LLM credentials are used.
+
+Remote verification remains pending.
