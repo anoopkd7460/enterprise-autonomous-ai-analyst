@@ -44,7 +44,7 @@ systemctl enable --now nginx
 systemctl reload nginx
 
 # First validate the challenge against the staging CA to avoid production rate limits.
-certbot certonly --staging --preferred-profile shortlived --webroot \
+certbot certonly --staging --cert-name "${PUBLIC_IP}-staging" --preferred-profile shortlived --webroot \
   --webroot-path /var/www/letsencrypt --ip-address "$PUBLIC_IP" \
   --non-interactive --agree-tos -m "$CERTBOT_EMAIL"
 
