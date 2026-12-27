@@ -75,7 +75,9 @@ CI jobs succeed.
 
 ## Branch Protection
 
-After the first successful workflow execution, configure
+On 2026-12-18 the GitHub branch API reported main as unprotected.
+The repository ruleset list was empty. The detailed protection API
+returned HTTP 403. No settings were changed. Configure
 the main branch to require:
 
 - Pull requests before merging.
@@ -102,7 +104,7 @@ Backend:
     cd backend
     python -m pip check
     python -m compileall -q app tests
-    python -m pytest -q
+    python -m pytest -q -rs
 
 Frontend:
 
@@ -117,108 +119,60 @@ Docker:
     docker build -t enterprise-analyst-backend:ci ./backend
     docker build -t enterprise-analyst-frontend:ci ./frontend
 
-## Current Limitations
+## Disposable CI databases
 
-- Browser-based Playwright E2E execution is not yet automated
-  by this workflow.
-- Live database integration requirements must be verified
-  against the existing test fixtures.
-- Python linting and static type checking are not configured.
-  Python compilation is a syntax check, not a full linter.
-- Production deployment approval is not enforced by an
-  active deployment workflow.
-- GitHub Actions execution must be verified before declaring
-  the pipeline operational.
-- Existing unpinned dependencies may affect reproducibility.
+The backend job binds three containers to runner loopback. No production
+data, repository secrets or persistent volumes are required.
 
-## Roadmap Boundary
+| Port | Engine | Purpose |
+| --- | --- | --- |
+| 55432 | PostgreSQL 17 | analyst_auth and analyst_business |
+| 55433 | PostgreSQL 17 | External source fixture |
+| 53306 | MySQL 8.4 | External source fixture |
 
-Phase 16: AI Evaluation and Benchmarking.
+The workflow waits for readiness, runs scripts.setup_postgres_databases,
+registers the resource models, calls init_auth_db and initialize_resource_tables,
+and applies scripts.init_sources. The business owner creates public.sales
+using define_sales_table and inserts 1,500 deterministic sales records.
+The job checks that business_reader can count the rows and lacks table writes,
+schema creation and access to analyst_auth.
 
-Phase 17: AWS EC2 Deployment.
+The two external fixtures each expose sales with 42 and 58 units through a
+SELECT-only reader. The job generates and masks temporary passwords, removes
+the private setup file before pytest, and removes the containers and their
+anonymous volumes on exit. Redis is disabled and model clients use test
+placeholders and loopback endpoints. Tests still depend on mocks.
 
-No Kubernetes, Jenkins or additional infrastructure is
-introduced by this phase.
+For local runs, use disposable databases following the
+[business source contract](architecture.md#business-source-contract).
+Without PHASE14_TEST_PASSWORD the existing test_external_sources.py
+condition skips its two database cases. Use pytest -rs to review skip reasons.
+Run Playwright separately because its PostgreSQL fixture also uses 55433.
 
+## Verification history
 
-## Isolated Backend CI Environment
+[Run 48994202925](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/48994202925)
+on 1e00c52 had 559 backend passes, 14 failures, 23 setup errors and two
+skips. Credentials were configured without provisioning the databases.
+The frontend passed 922 tests. The earlier local baseline of 1,518 passes
+included 596 backend tests and excluded the two external database cases.
 
-The first GitHub Actions execution failed during Pytest
-initialization because AUTH_OWNER_PASSWORD was missing.
+[Run 50268633153](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/50268633153)
+on e0dc303 passed all six jobs on 2026-12-18. Both Docker builds,
+Compose validation, frontend quality checks and production build,
+backend tests and the final CI Quality Gate succeeded.
 
-The workflow now generates temporary test-only credentials
-for each backend CI execution:
+| Suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| Backend including both external engines | 598 | 0 | 0 |
+| Frontend across 43 files | 922 | 0 | 0 |
+| Total | 1,520 | 0 | 0 |
 
-- AUTH_OWNER_PASSWORD
-- BUSINESS_READER_PASSWORD
-- JWT_SECRET_KEY
-- SOURCE_KEY
+Pytest reported one AnyIO plugin deprecation warning about CallSpec2.
+The README's 1,573 total includes 53 separate Playwright cases. This CI
+run did not exercise browser E2E, live LLMs or production services.
 
-Sensitive generated values are masked in GitHub Actions logs.
-
-APP_ENV is set to test, database hosts point to loopback,
-and Redis is disabled.
-
-No production credentials or local environment files are
-uploaded to GitHub.
-
-The existing authentication and database validation logic
-remains unchanged.
-
-### Local Verification Baseline
-
-- Backend: 596 passed, 2 skipped.
-- Frontend: 922 passed across 43 test files.
-- Total: 1518 passing tests.
-- Frontend lint: passed.
-- Frontend typecheck: passed.
-- Frontend production build: passed.
-
-### First Remote CI Execution
-
-Commit: 998db32
-
-- Frontend quality and tests: passed.
-- Backend Docker build: passed.
-- Frontend Docker build: passed.
-- Docker Compose validation: passed.
-- Backend tests: failed during configuration initialization.
-- CI Quality Gate: correctly rejected the failed backend job.
-
-### External Database Integration Tests
-
-Two tests in tests/integration/test_external_sources.py
-require an isolated database pair.
-
-PHASE14_TEST_PASSWORD is intentionally not configured in
-the standard CI environment.
-
-These tests retain their existing conditional skip behavior.
-Live database integration and browser E2E verification are
-not covered by the standard CI workflow.
-
-The temporary CI credentials initialize application settings;
-they do not provision actual PostgreSQL or MySQL accounts.
-
-Remote verification of the corrected workflow is pending.
-
-
-### LLM Client Initialization in CI
-
-The second CI execution progressed beyond authentication
-initialization but failed because the OpenAI client
-required an API key during application import.
-
-The CI environment now supplies non-functional test-only
-OpenAI and Groq API key placeholders.
-
-Loopback API endpoints and offline model settings are
-configured to reduce unintended external requests.
-
-Actual network isolation depends on whether application
-clients honor these settings. Existing test mocks remain
-necessary.
-
-No production LLM credentials are used.
-
-Remote verification remains pending.
+Manual dispatch starts validation only. No deployment job enforces approval.
+Before enabling production delivery, require a passing CI Quality Gate and
+explicit approval through a protected environment with an independent
+reviewer. Check external hosting integrations for automatic deployments.
