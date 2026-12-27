@@ -188,3 +188,14 @@ because approval jobs are skipped during ordinary CI.
 ## Phase 16 verification
 
 [Run 50333602963](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/50333602963) on the integrated `main` branch passed all six required CI jobs. The backend suite passed 610 tests and the frontend suite passed 922 tests. The backend job also ran `python -m scripts.benchmark --output benchmark.json`: all seven scripted cases passed every applicable routing, SQL, retrieval, analytics and answer check (100% on this fixed fixture set). The `scripted-benchmark` JSON artifact was uploaded. This is a deterministic orchestration regression result, not a claim of 100% live LLM accuracy. The 53 browser E2E tests are a separate local verification result, not part of this CI run.
+
+
+## Rewritten main verification
+
+[Run 52106083784](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/52106083784)
+on rewritten main commit `34d7eac7d7578cf97714fbfde38a0d34b1fb21da` completed
+successfully. All six required CI jobs passed: backend tests (610), frontend
+tests (922), both Docker builds, Docker Compose validation, and the final
+`CI Quality Gate`. The backend job also completed all seven deterministic
+Phase 16 benchmark cases. This does not measure live-provider answer accuracy
+or constitute production deployment verification.
