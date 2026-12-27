@@ -377,7 +377,7 @@ Add this inline policy to the EC2 instance role only after creating your private
 }
 ```
 
-The `scripts/backup-all-to-s3.sh BUCKET_NAME` helper exports both PostgreSQL databases and takes a consistent ChromaDB volume snapshot. The ChromaDB step briefly stops the API to avoid copying a live database and automatically attempts to restart it. Both backups are uploaded with SSE-S3 from owner-only temporary storage. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
+The `bash scripts/backup-all-to-s3.sh BUCKET_NAME` helper exports both PostgreSQL databases and takes a consistent ChromaDB volume snapshot. The ChromaDB step briefly stops the API to avoid copying a live database and automatically attempts to restart it. Both backups are uploaded with SSE-S3 from owner-only temporary storage. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
 
 To schedule the database backup daily at 02:30 UTC after validating the manual backup and restore rehearsal:
 
