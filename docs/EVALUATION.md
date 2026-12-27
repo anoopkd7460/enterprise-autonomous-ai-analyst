@@ -62,3 +62,29 @@ tool execution and model calls, excluding imports and report writing.
 Percentiles use nearest rank across all cases including failures. With seven
 cases p95 equals the maximum. Compare runs under the same conditions and
 inspect each failed case before drawing conclusions. No deployment is run.
+
+## Diagnosing a combined task
+
+    python -m scripts.benchmark --live --case combined --interval 6 --output combined.json
+
+This runs only one question. Omit --case for the full suite. The interval
+spaces application calls in seconds, including tool selection, across all
+cases. It defaults to zero. SDK retries follow provider backoff independently.
+Spacing can reduce bursts but cannot guarantee avoidance of token or request
+limits. Wall time includes pacing_ms and retry delays. The requests totals
+and individual cases count observed HTTP 429 events and SDK retry messages.
+scheduled_retry_ms is the sum of announced delays, not measured sleep.
+Log formats can change. Missing log events do not prove that no retry occurred.
+
+Inspect sql_attempts for each generated statement (first 2,000 characters),
+error type, result shape, expected scalar and up to three rows by five
+columns. Only use this runner with the supplied public fixtures. A grouped
+result fails unexpected_shape even if the narrative mentions the right
+number. A wrong scalar fails wrong_value. The combined prompt asks for a
+global total and a separate report explanation. Score them independently.
+
+For openai/gpt-oss-20b live runs the default estimate uses the
+[Groq model table](https://console.groq.com/docs/models) checked 2026-12-18
+at USD 0.17 input and 0.36 output per million tokens. Override with --rates
+for different pricing. Other models still require explicit prices. Estimates
+do not establish billed charges or include unreported retry usage.

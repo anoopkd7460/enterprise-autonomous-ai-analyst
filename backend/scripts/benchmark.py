@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from scripts.benchmark_metrics import RequestPacer, RetryStats
 from scripts.benchmark_cases import CASES, DOCUMENTS, REPLIES
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data/sample/enterprise_sales_test.csv"
@@ -64,12 +65,15 @@ def execute(query, allowed, frame):
         return pd.DataFrame(rows, columns=[c[0] for c in cursor.description])
 
 
-def run_case(case, frame, retriever, live, rates):
+def run_case(case, frame, retriever, live, rates, pacer):
     from app.agents import data_analyst_agent as analyst, document_agent as doc, sql_agent as sql
     from app.llm import client
     from app.workflows import graph
 
     observed, usage = {}, []
+    attempts = []
+    retries = RetryStats()
+    initial_wait = pacer.wait
     replies = iter(REPLIES[case.key])
     create = client.client.chat.completions.create
     get_model = analyst.get_chat_model
@@ -78,6 +82,7 @@ def run_case(case, frame, retriever, live, rates):
         if not live:
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(replies)))])
         usage.append((None, None))
+        pacer.before_request()
         response = create(**kwargs)
         if response.usage:
             usage[-1] = (response.usage.prompt_tokens, response.usage.completion_tokens)
@@ -87,6 +92,7 @@ def run_case(case, frame, retriever, live, rates):
         def invoke(messages):
             if live:
                 usage.append((None, None))
+                pacer.before_request()
                 response = get_model().bind_tools(tools).invoke(messages)
                 counts = response.usage_metadata or {}
                 usage[-1] = (counts.get("input_tokens"), counts.get("output_tokens"))
@@ -97,9 +103,19 @@ def run_case(case, frame, retriever, live, rates):
         return SimpleNamespace(invoke=invoke)
 
     def query(statement, allowed):
-        data = execute(statement, allowed, frame)
+        attempt = {"query": statement[:2000], "expected": case.sql_value}
+        attempts.append(attempt)
+        try:
+            data = execute(statement, allowed, frame)
+        except Exception as exc:
+            attempt["error"] = type(exc).__name__
+            raise
+        attempt.update(shape=list(data.shape), columns=list(data.columns),
+                       preview=json.loads(data.iloc[:3, :5].to_json(orient="values")))
+        attempt["status"] = "unexpected_shape"
         if data.shape == (1, 1):
             observed["scalar"] = data.iat[0, 0]
+            attempt["status"] = "match" if observed["scalar"] == case.sql_value else "wrong_value"
         return data
 
     def retrieve(question, *, top_k, allowed_document_ids):
@@ -120,6 +136,8 @@ def run_case(case, frame, retriever, live, rates):
                                          return_value="public.sales(region TEXT, product TEXT, quarter TEXT, units_sold INTEGER, revenue INTEGER)"))
         stack.enter_context(patch.object(sql, "execute_authorized_sql", query))
         stack.enter_context(patch.object(doc, "_retrieve_with_sources", retrieve))
+        if live:
+            stack.enter_context(retries.capture())
         start = perf_counter()
         try:
             result = graph.analyze_with_details(
@@ -131,6 +149,10 @@ def run_case(case, frame, retriever, live, rates):
     checks = score(case, result, observed)
     return {"id": case.key, "expected": case.route, "actual": result.get("route"),
             "checks": checks, "error": error, "ms": round(elapsed, 3),
+            "sql_attempts": attempts, "first_chunk": observed.get("first"),
+            "retries": retries.count, "http_429": retries.limited,
+            "scheduled_retry_ms": round(retries.seconds * 1000, 3),
+            "pacing_ms": round((pacer.wait - initial_wait) * 1000, 3),
             "usage": usage_report(usage, rates) if live else None}
 
 
@@ -145,18 +167,24 @@ def summarize(rows):
     for key in ("input_tokens", "output_tokens", "estimated_usd"):
         values = [(row["usage"] or {}).get(key) for row in rows]
         totals[key] = None if None in values else sum(values)
-    return {"metrics": metrics, "usage": totals,
+    counters = {k: sum(r.get(k, 0) for r in rows)
+                for k in ("retries", "http_429", "scheduled_retry_ms", "pacing_ms")}
+    return {"metrics": metrics, "usage": totals, "requests": counters,
             "latency_ms": {f"p{p}": times[math.ceil(len(times) * p / 100) - 1]
                            for p in (50, 95)}}
 
 
-def benchmark(live=False, rates=None):
+def benchmark(live=False, rates=None, interval=0, case_id=None):
     from app.core.config import settings
     from app.rag.bm25_retriever import BM25Retriever, RetrievedChunk
 
     frame = pd.read_csv(SAMPLE)
     retriever = BM25Retriever([RetrievedChunk(k, v, "fixture") for k, v in DOCUMENTS.items()])
-    rows = [run_case(case, frame, retriever, live, rates) for case in CASES]
+    pacer = RequestPacer(interval)
+    if live and rates is None and settings.LLM_MODEL == "openai/gpt-oss-20b":
+        rates = [0.17, 0.36]
+    rows = [run_case(case, frame, retriever, live, rates, pacer)
+            for case in CASES if case_id is None or case.key == case_id]
     return {"mode": "live" if live else "scripted", "model": settings.LLM_MODEL if live else None,
             "usd_per_million": rates, **summarize(rows), "cases": rows}
 
@@ -166,10 +194,14 @@ def main():
     parser.add_argument("--live", action="store_true", help="Send sample data to Groq and incur usage")
     parser.add_argument("--rates", nargs=2, type=float, metavar=("INPUT", "OUTPUT"))
     parser.add_argument("--output", type=Path, default=Path("benchmark.json"))
+    parser.add_argument("--case", choices=[c.key for c in CASES])
+    parser.add_argument("--interval", type=float, default=0, help="Minimum seconds between live calls")
     args = parser.parse_args()
+    if not math.isfinite(args.interval) or args.interval < 0 or (args.interval and not args.live):
+        parser.error("Use a nonnegative interval with --live")
     if args.rates and (not args.live or any(not math.isfinite(x) or x < 0 for x in args.rates)):
         parser.error("Rates require --live and finite nonnegative USD per million tokens")
-    report = benchmark(args.live, args.rates)
+    report = benchmark(args.live, args.rates, args.interval, args.case)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["metrics"]))
     return int(any(not row["checks"]["task"] for row in report["cases"]))

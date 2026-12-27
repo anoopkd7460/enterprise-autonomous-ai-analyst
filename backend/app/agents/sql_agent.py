@@ -33,6 +33,11 @@ Rules:
 - Use PostgreSQL-compatible syntax.
 - Use the reporting year supplied by the user.
 - Do not invent unavailable schema information.
+- For a question combining SQL and a report, answer only the database
+  part. Do not infer filters from a separate request for an explanation.
+  Preserve filters explicitly attached to the requested metric.
+- For a single overall total return one row with one aggregate column.
+  Do not add a breakdown unless requested.
 """
 
 
@@ -253,3 +258,4 @@ def answer_question(
         data=data,
         explanation=explanation,
     )
+
