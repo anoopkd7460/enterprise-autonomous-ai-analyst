@@ -8,6 +8,6 @@ fi
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
-./scripts/backup-postgres-to-s3.sh "$1"
-./scripts/backup-chroma-to-s3.sh "$1"
+bash ./scripts/backup-postgres-to-s3.sh "$1"
+bash ./scripts/backup-chroma-to-s3.sh "$1"
 echo "PostgreSQL and ChromaDB backup jobs completed."
