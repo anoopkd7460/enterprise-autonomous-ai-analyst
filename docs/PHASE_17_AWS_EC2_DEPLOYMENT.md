@@ -39,7 +39,9 @@ validation and least-privilege reader contract.
 - `compose.aws.yml`: production-oriented service graph and private network.
 - `infra/Caddyfile`: reverse proxy and automatic certificate management.
 - `.env.aws.example`: non-secret configuration template.
-- `.env.postgres.aws.example`: database secret template.
+- `.env.postgres.aws.example`: one-time database bootstrap credentials.
+- `.env.pgadmin.aws.example`: PostgreSQL administrator secret, supplied only to PostgreSQL and the one-time bootstrap container.
+- `.env.runtime.aws.example`: least-privilege credentials supplied to the API and application initializer.
 - `backend/scripts/setup_postgres_databases.py`: idempotent database and role
   bootstrap, configured for container DNS and port 5432 in this deployment.
 - `application-init`: creates authentication and resource tables without
@@ -87,8 +89,10 @@ read/write only). Generate independent random values for the PostgreSQL
 administrator, business owner, business reader, authentication owner, and JWT
 signing secret. The PostgreSQL administrator secret is isolated in
 `.env.pgadmin`; the API receives only the auth-owner and read-only business-reader
-credentials from `.env.runtime`. The one-time database bootstrap service alone
-receives the business-owner credential from `.env.postgres. Generate `SOURCE_KEY` using the
+credentials from `.env.runtime`. The one-time database bootstrap service alone receives the
+business-owner credential from `.env.postgres`; the API receives only the
+read-only business-reader credential and authentication owner credential from
+`.env.runtime`. Generate `SOURCE_KEY` using the
 Fernet key generator supported by the installed cryptography package.
 
 Do not put secrets in Git, Docker build arguments, image layers, shell history,
