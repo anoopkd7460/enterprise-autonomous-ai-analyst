@@ -329,7 +329,7 @@ jobs:
           APP_DOMAIN: analyst.example.com
           APP_ORIGIN: https://analyst.example.com
         run: |
-          touch .env .env.postgres
+          touch .env .env.postgres .env.pgadmin .env.runtime
 
           docker compose \
             -f docker-compose.yml config --quiet
