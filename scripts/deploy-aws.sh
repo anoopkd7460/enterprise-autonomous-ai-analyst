@@ -73,8 +73,13 @@ wait_healthy api
 wait_healthy frontend
 
 APP_DOMAIN="$(sed -n 's/^APP_DOMAIN=//p' .env | head -n 1 | tr -d '"\r')"
-if [[ -z "$APP_DOMAIN" ]]; then
-  echo "APP_DOMAIN is missing from .env." >&2
+APP_ORIGIN="$(sed -n 's/^APP_ORIGIN=//p' .env | head -n 1 | tr -d '"\r')"
+if [[ -z "$APP_DOMAIN" || ! "$APP_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
+  echo "APP_DOMAIN is missing or invalid in .env." >&2
+  exit 1
+fi
+if [[ "$APP_ORIGIN" != "https://$APP_DOMAIN" ]]; then
+  echo "APP_ORIGIN must exactly match https://APP_DOMAIN." >&2
   exit 1
 fi
 
