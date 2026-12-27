@@ -16,8 +16,8 @@ def write_json(path: Path, payload: dict) -> None:
 def valid_documents():
     return (
         {
-            "APP_DOMAIN": "analyst.example.com",
-            "APP_ORIGIN": "https://analyst.example.com",
+            "APP_PUBLIC_IP": "203.0.113.10",
+            "APP_ORIGIN": "https://203.0.113.10",
             "GROQ_API_KEY": "test-provider-key",
             "LLM_MODEL": "openai/gpt-oss-20b",
             "JWT_SECRET_KEY": "test-jwt-secret",
@@ -63,7 +63,7 @@ def test_ssm_secret_renderer_writes_only_allowlisted_env_files(tmp_path):
 
 def test_ssm_secret_renderer_rejects_origin_mismatch(tmp_path):
     docs = list(valid_documents())
-    docs[0]["APP_ORIGIN"] = "http://analyst.example.com"
+    docs[0]["APP_ORIGIN"] = "http://203.0.113.10"
     files = []
     for index, document in enumerate(docs):
         path = tmp_path / f"secret-{index}.json"
