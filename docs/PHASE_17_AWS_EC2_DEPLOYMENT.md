@@ -349,3 +349,43 @@ If a workflow run fails, inspect its job logs and the corresponding Systems Mana
 
 Keep the previous approved SHA and persistent Docker volumes. To roll back, dispatch the previous SHA only after it is again the approved current `main` release candidate (or use a separately reviewed rollback procedure that explicitly permits a previously approved SHA). Never run `docker compose down -v`. Database schema changes must be backward-compatible or have a separately tested restore plan before rollback.
 
+
+
+### S3 backup permissions
+
+Add this inline policy to the EC2 instance role only after creating your private backup bucket (replace REGION, ACCOUNT_ID, and BUCKET_NAME):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListOnlyAnalystBackupPrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::BUCKET_NAME",
+      "Condition": {"StringLike": {"s3:prefix": ["enterprise-analyst/postgres/*"]}}
+    },
+    {
+      "Sid": "ReadAndWriteOnlyAnalystBackups",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::BUCKET_NAME/enterprise-analyst/postgres/*"
+    }
+  ]
+}
+```
+
+The `scripts/backup-postgres-to-s3.sh BUCKET_NAME` helper exports the two PostgreSQL databases to a temporary owner-only directory and uploads encrypted objects using SSE-S3. It does not back up ChromaDB. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
+
+For a restore rehearsal, download one dump to a protected temporary location, create an isolated test database, and restore into that database (never overwrite the production database during the rehearsal):
+
+    aws s3 cp s3://BUCKET_NAME/enterprise-analyst/postgres/TIMESTAMP/analyst_business.dump ./analyst_business.dump
+    docker compose --env-file .env -f compose.aws.yml exec -T postgres sh -lc 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U analyst_admin analyst_business_restore_test'
+    docker compose --env-file .env -f compose.aws.yml exec -T postgres sh -lc 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U analyst_admin -d analyst_business_restore_test' < ./analyst_business.dump
+
+Verify expected tables and row counts in the restore-test database, then remove that test database only after the rehearsal is complete.
+
+### CloudWatch guest metrics
+
+Install the Amazon CloudWatch Agent on the EC2 host and create the log group `/enterprise-analyst/ec2/system` with an explicit retention period. Use a configuration that collects `mem_used_percent` and `disk_used_percent` for the root filesystem, plus system/authentication logs. Grant the instance role only `cloudwatch:PutMetricData` (namespace `CWAgent`) and the required log-stream actions on that one log group. Create alarms for EC2 status checks, CPU, memory, and disk. The Docker Compose services already use the bounded `local` log driver (10 MB × 5 files per service); use `docker compose logs` through Session Manager for application diagnostics. Do not add an unrestricted log-export policy.
