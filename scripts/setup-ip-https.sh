@@ -7,8 +7,9 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 PUBLIC_IP="${1:-}"
-if [[ -z "$PUBLIC_IP" ]]; then
-  echo "Usage: sudo bash scripts/setup-ip-https.sh <EC2-public-ip>" >&2
+CERTBOT_EMAIL="${CERTBOT_EMAIL:-}"
+if [[ -z "$PUBLIC_IP" || -z "$CERTBOT_EMAIL" ]]; then
+  echo "Usage: CERTBOT_EMAIL=<your-email> sudo bash scripts/setup-ip-https.sh <EC2-public-ip>" >&2
   exit 2
 fi
 python3 - "$PUBLIC_IP" <<'PY'
@@ -45,11 +46,11 @@ systemctl reload nginx
 # First validate the challenge against the staging CA to avoid production rate limits.
 certbot certonly --staging --preferred-profile shortlived --webroot \
   --webroot-path /var/www/letsencrypt --ip-address "$PUBLIC_IP" \
-  --non-interactive --agree-tos -m "admin@$PUBLIC_IP"
+  --non-interactive --agree-tos -m "$CERTBOT_EMAIL"
 
 certbot certonly --preferred-profile shortlived --webroot \
   --webroot-path /var/www/letsencrypt --ip-address "$PUBLIC_IP" \
-  --non-interactive --agree-tos -m "admin@$PUBLIC_IP"
+  --non-interactive --agree-tos -m "$CERTBOT_EMAIL"
 
 sed "s/APP_PUBLIC_IP/$PUBLIC_IP/g" infra/nginx/enterprise-analyst.conf \
   >/etc/nginx/sites-available/enterprise-analyst
