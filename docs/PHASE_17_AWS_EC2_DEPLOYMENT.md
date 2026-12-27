@@ -403,3 +403,17 @@ Verify expected tables and row counts in the restore-test database, then remove 
 ### CloudWatch guest metrics
 
 Install the Amazon CloudWatch Agent on the EC2 host and create the log group `/enterprise-analyst/ec2/system` with an explicit retention period. Use a configuration that collects `mem_used_percent` and `disk_used_percent` for the root filesystem, plus system/authentication logs. Grant the instance role only `cloudwatch:PutMetricData` (namespace `CWAgent`) and the required log-stream actions on that one log group. Create alarms for EC2 status checks, CPU, memory, and disk. The Docker Compose services already use the bounded `local` log driver (10 MB × 5 files per service); use `docker compose logs` through Session Manager for application diagnostics. Do not add an unrestricted log-export policy.
+
+
+### CloudWatch Agent installation
+
+The checked-in `infra/amazon-cloudwatch-agent.json` collects memory and root-disk utilization plus syslog/authentication logs. Create the log group and retention first:
+
+    aws logs create-log-group --log-group-name /enterprise-analyst/ec2/system
+    aws logs put-retention-policy --log-group-name /enterprise-analyst/ec2/system --retention-in-days 14
+    curl -fLo /tmp/amazon-cloudwatch-agent.deb https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb
+    sudo dpkg -i -E /tmp/amazon-cloudwatch-agent.deb
+    sudo install -m 0644 infra/amazon-cloudwatch-agent.json /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json -s
+
+Add `logs:CreateLogStream`, `logs:PutLogEvents`, and `logs:DescribeLogStreams` to the EC2 role, scoped to `/enterprise-analyst/ec2/system` where supported. Also allow `cloudwatch:PutMetricData` with condition `cloudwatch:namespace = CWAgent` (PutMetricData requires Resource `*`). Create alarms for EC2 status checks, CPU, memory, and disk. The CloudWatch log group command must be run with an identity that has permission to create log groups and set retention.
