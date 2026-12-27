@@ -9,12 +9,13 @@ Creates:
 - business_reader
 - auth_owner
 
-Credentials are loaded from .env.postgres.
+Credentials are loaded from .env.postgres locally or injected by the container runtime.
 
 Does not modify the existing SQLite database.
 """
 
 from pathlib import Path
+import os
 
 import psycopg
 from psycopg import sql
@@ -22,8 +23,8 @@ from psycopg import sql
 
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env.postgres"
 
-HOST = "127.0.0.1"
-PORT = 55432
+HOST = os.getenv("POSTGRES_HOST", "127.0.0.1")
+PORT = int(os.getenv("POSTGRES_PORT", "55432"))
 
 ADMIN_USER = "analyst_admin"
 
@@ -34,26 +35,26 @@ AUTH_DB = "analyst_auth"
 def load_credentials() -> dict[str, str]:
     """Read local secrets without displaying them."""
 
-    if not ENV_PATH.is_file():
-        raise FileNotFoundError(
-            ".env.postgres was not found"
-        )
-
     credentials = {}
 
-    for line in ENV_PATH.read_text(
-        encoding="utf-8-sig"
-    ).splitlines():
+    # Local development reads the private file. Container deployments inject
+    # the same values through Compose env_file and need not mount secret files.
+    if ENV_PATH.is_file():
+        for line in ENV_PATH.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            key, separator, value = line.partition("=")
+            if separator:
+                credentials[key.strip()] = value.strip()
 
-        line = line.strip()
-
-        if not line or line.startswith("#"):
-            continue
-
-        key, separator, value = line.partition("=")
-
-        if separator:
-            credentials[key.strip()] = value.strip()
+    for name in (
+        "POSTGRES_PASSWORD",
+        "BUSINESS_OWNER_PASSWORD",
+        "BUSINESS_READER_PASSWORD",
+        "AUTH_OWNER_PASSWORD",
+    ):
+        credentials.setdefault(name, os.getenv(name, ""))
 
     required = [
         "POSTGRES_PASSWORD",
