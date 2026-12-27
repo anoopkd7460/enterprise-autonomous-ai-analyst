@@ -29,6 +29,26 @@ restart_api() {
     "${COMPOSE[@]}" start api >/dev/null || true
   fi
 }
+
+wait_for_api_health() {
+  local attempt container_id status
+  for attempt in $(seq 1 120); do
+    container_id="$("${COMPOSE[@]}" ps -q api)"
+    if [[ -n "$container_id" ]]; then
+      status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)"
+      if [[ "$status" == "healthy" ]]; then
+        return 0
+      fi
+      if [[ "$status" == "unhealthy" || "$status" == "exited" || "$status" == "dead" ]]; then
+        "${COMPOSE[@]}" ps >&2
+        return 1
+      fi
+    fi
+    sleep 5
+  done
+  "${COMPOSE[@]}" ps >&2
+  return 1
+}
 trap 'restart_api; rm -rf "$TMP_DIR"' EXIT
 
 docker volume inspect "$VOLUME_NAME" >/dev/null
@@ -50,4 +70,5 @@ aws s3 cp "$TMP_DIR/chroma-data.tar.gz" \
 
 restart_api
 API_STOPPED=0
-echo "ChromaDB snapshot uploaded; API service restarted."
+wait_for_api_health
+echo "ChromaDB snapshot uploaded; API service restarted and healthy."
