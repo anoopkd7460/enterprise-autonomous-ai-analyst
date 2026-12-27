@@ -103,11 +103,13 @@ if [[ "$APP_ORIGIN" != "https://$APP_PUBLIC_IP" ]]; then
   echo "APP_ORIGIN must exactly match https://APP_PUBLIC_IP." >&2
   exit 1
 fi
-if ! systemctl is-active --quiet nginx; then
-  echo "Host Nginx is not active. Complete scripts/setup-ip-https.sh first." >&2
-  exit 1
+if [[ -s "/etc/letsencrypt/live/$APP_PUBLIC_IP/fullchain.pem" ]]; then
+  curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "https://$APP_PUBLIC_IP/" >/dev/null
+else
+  echo "No production IP certificate found yet; verifying the local frontend before TLS setup."
+  curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "http://127.0.0.1:8080/" >/dev/null
+  echo "Run scripts/setup-ip-https.sh $APP_PUBLIC_IP as root to enable HTTPS."
 fi
-curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors "https://$APP_PUBLIC_IP/" >/dev/null
 
 echo "Deployment health checks passed for $APPROVED_SHA."
 echo "Persistent volumes were retained."
