@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Enterprise Analyst PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+RandomizedDelaySec=15m
+Unit=enterprise-analyst-backup.service
+
+[Install]
+WantedBy=timers.target
