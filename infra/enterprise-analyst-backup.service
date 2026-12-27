@@ -1,0 +1,18 @@
+[Unit]
+Description=Enterprise Autonomous AI Analyst PostgreSQL backup to S3
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=analyst
+Group=analyst
+UMask=0077
+EnvironmentFile=/etc/enterprise-analyst/backup.env
+WorkingDirectory=/opt/enterprise-autonomous-ai-analyst
+ExecStart=/bin/bash -lc '/opt/enterprise-autonomous-ai-analyst/scripts/backup-postgres-to-s3.sh "$S3_BUCKET"'
+Nice=10
+IOSchedulingClass=best-effort
+NoNewPrivileges=true
+PrivateTmp=true
