@@ -1,0 +1,155 @@
+name: enterprise-analyst
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: analyst_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.postgres}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analyst_admin -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - private
+
+  database-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    env_file:
+      - .env.postgres
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    command: ["python", "-m", "scripts.setup_postgres_databases"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+
+  application-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    env_file:
+      - .env
+      - .env.postgres
+    environment:
+      APP_ENV: production
+      AUTH_DB_HOST: postgres
+      AUTH_DB_PORT: "5432"
+      BUSINESS_DB_HOST: postgres
+      BUSINESS_DB_PORT: "5432"
+      REDIS_ENABLED: "false"
+    command:
+      - python
+      - -c
+      - "from app.auth.auth_db import init_auth_db; from scripts.init_resource_tables import initialize_resource_tables; init_auth_db(); initialize_resource_tables()"
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+    networks:
+      - private
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.postgres
+    environment:
+      APP_ENV: production
+      AUTH_DB_HOST: postgres
+      AUTH_DB_PORT: "5432"
+      BUSINESS_DB_HOST: postgres
+      BUSINESS_DB_PORT: "5432"
+      REDIS_ENABLED: "false"
+    expose:
+      - "8000"
+    volumes:
+      - chroma_data:/app/data/processed/chroma_db
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    depends_on:
+      application-init:
+        condition: service_completed_successfully
+    networks:
+      - private
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BACKEND_API_URL: http://api:8000
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in .env}
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - private
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      - private
+      - edge
+
+networks:
+  private:
+    internal: true
+  edge:
+
+volumes:
+  postgres_data:
+  chroma_data:
+  caddy_data:
+  caddy_config:
