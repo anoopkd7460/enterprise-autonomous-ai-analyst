@@ -134,3 +134,11 @@ services:
     networks:
       - private
 
+volumes:
+  postgres_data:
+  chroma_data:
+
+networks:
+  private:
+    internal: true
+  egress:
