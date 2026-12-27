@@ -116,8 +116,8 @@ services:
       NODE_ENV: production
       BACKEND_API_URL: http://api:8000
       APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in .env}
-    expose:
-      - "3000"
+    ports:
+      - "127.0.0.1:8080:3000"
     healthcheck:
       test:
         - CMD
@@ -134,36 +134,3 @@ services:
     networks:
       - private
 
-  # Host Nginx terminates TLS; frontend is reachable only on loopback.
-  frontend:
-    logging: *default-logging
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    environment:
-      NODE_ENV: production
-      BACKEND_API_URL: http://api:8000
-      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in .env}
-    ports:
-      - "127.0.0.1:8080:3000"
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 45s
-    depends_on:
-      api:
-        condition: service_healthy
-    networks:
-      - private
-networks:
-  private:
-    internal: true
-  egress:
-  edge:
-
-volumes:
-  postgres_data:
-  chroma_data:
