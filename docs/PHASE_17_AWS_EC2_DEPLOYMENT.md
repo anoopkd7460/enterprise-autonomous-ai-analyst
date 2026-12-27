@@ -89,11 +89,11 @@ read/write only). Generate independent random values for the PostgreSQL
 administrator, business owner, business reader, authentication owner, and JWT
 signing secret. The PostgreSQL administrator secret is isolated in
 `.env.pgadmin`; the API receives only the auth-owner and read-only business-reader
-credentials from `.env.runtime`. The one-time database bootstrap service alone receives the
-business-owner credential from `.env.postgres`; the API receives only the
-read-only business-reader credential and authentication owner credential from
-`.env.runtime`. Generate `SOURCE_KEY` using the
-Fernet key generator supported by the installed cryptography package.
+credentials from `.env.runtime`. The one-time database bootstrap service receives the database
+administrator and owner credentials; the API receives only the auth-owner and
+read-only business-reader credentials. Generate `SOURCE_KEY` with:
+
+    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 
 Do not put secrets in Git, Docker build arguments, image layers, shell history,
 workflow logs, or issue comments. Prefer AWS Systems Manager Parameter Store
