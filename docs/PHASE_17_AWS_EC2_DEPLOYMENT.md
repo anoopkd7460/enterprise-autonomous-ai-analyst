@@ -143,16 +143,19 @@ a tested backup and restore plan.
 
 ## CI/CD release gate
 
-The existing CI workflow has a manual release-approval job that records approval
-for an exact full SHA on `main`. A production deploy job must depend on that
-successful approval result in the same workflow run, verify that the approved
-SHA is still the intended release candidate, and use short-lived AWS credentials
-through GitHub OIDC. It must not deploy merely because the overall workflow
-conclusion is successful; ordinary CI runs skip the approval job.
+The CI workflow now includes a gated `deploy-aws` job. A manual
+`workflow_dispatch` must supply the exact 40-character `main` SHA. The workflow
+reruns the full CI quality gate, validates that the requested SHA equals the
+current `main` commit, and then pauses at the GitHub `production` environment
+for required reviewer approval. Only after approval does it assume the AWS
+deploy role through OIDC and dispatch the deployment to the configured EC2
+instance through Systems Manager. Ordinary pushes and pull-request runs do not
+deploy.
 
-The current Phase 17 infrastructure files do not provision AWS resources and
-do not perform a deployment. AWS account ID, region, domain, EC2 instance,
-instance role, OIDC role, and secret storage remain operator-provided inputs.
+The infrastructure code and deployment automation are implemented in this
+phase branch. AWS resources are not created by GitHub; the account owner must
+provision the instance, roles, DNS, Parameter Store values, backup bucket, and
+monitoring resources using the manual runbook below.
 
 ## Acceptance checklist
 
