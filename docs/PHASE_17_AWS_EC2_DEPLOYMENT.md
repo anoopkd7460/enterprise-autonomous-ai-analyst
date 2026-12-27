@@ -306,8 +306,14 @@ No AWS access-key secret is required. Do not create a GitHub secret for the Groq
 After creating the instance and attaching its role:
 
 1. Connect through Systems Manager Session Manager (not public SSH).
-2. Clone the repository or transfer the reviewed bootstrap script.
-3. Run:
+2. Install Git to retrieve the bootstrap script:
+
+       sudo apt-get update
+       sudo apt-get install -y git
+       git clone https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst.git
+       cd enterprise-autonomous-ai-analyst
+
+3. Run the bootstrap:
 
        sudo bash scripts/bootstrap-ec2.sh
 
