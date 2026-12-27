@@ -9,7 +9,7 @@ Creates:
 - business_reader
 - auth_owner
 
-Credentials are loaded from .env.postgres.
+Credentials are loaded from .env.postgres locally or injected by the container runtime.
 
 Does not modify the existing SQLite database.
 """
