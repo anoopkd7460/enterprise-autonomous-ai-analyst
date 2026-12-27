@@ -168,3 +168,184 @@ instance role, OIDC role, and secret storage remain operator-provided inputs.
 - [ ] Monitoring and disk alarms are active.
 - [ ] Exact-SHA CI approval and OIDC deployment are verified.
 - [ ] Rollback to the previous approved SHA is tested.
+
+
+## AWS identity and least-privilege permissions
+
+Use one EC2 instance and one Elastic IP. Do not create RDS, ECS, EKS, an Application Load Balancer, or a Redis service for this deployment.
+
+### GitHub OIDC provider and deploy role
+
+In IAM, create the GitHub OIDC identity provider if it does not already exist:
+
+- Provider URL: `https://token.actions.githubusercontent.com`
+- Audience: `sts.amazonaws.com`
+
+Create an IAM role named `GitHubActions-EnterpriseAnalyst-Deploy`. Its trust policy must use the exact AWS account's OIDC provider ARN and this condition (replace the repository only if the repository is renamed):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": {
+      "Federated": "arn:aws:iam::ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com"
+    },
+    "Action": "sts:AssumeRoleWithWebIdentity",
+    "Condition": {
+      "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:anoopkd7460/enterprise-autonomous-ai-analyst:environment:production"
+      }
+    }
+  }]
+}
+```
+
+Restrict the GitHub `production` environment to the `main` branch and require a reviewer. This environment subject is what limits the role trust to the protected deployment environment.
+
+Attach this inline policy to the GitHub deploy role (replace REGION, ACCOUNT_ID, and INSTANCE_ID):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SendCommandsOnlyToTheAnalystInstance",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": [
+        "arn:aws:ssm:REGION::document/AWS-RunShellScript",
+        "arn:aws:ec2:REGION:ACCOUNT_ID:instance/INSTANCE_ID"
+      ]
+    },
+    {
+      "Sid": "ReadCommandExecutionResult",
+      "Effect": "Allow",
+      "Action": ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+Do not create long-lived AWS access keys in GitHub. The workflow exchanges a short-lived GitHub OIDC token for temporary AWS credentials.
+
+### EC2 instance role
+
+Create an EC2 role (for example `EnterpriseAnalyst-EC2-Role`) trusted by `ec2.amazonaws.com`. Attach `AmazonSSMManagedInstanceCore` and this narrow inline policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "ReadOnlyApplicationSecrets",
+    "Effect": "Allow",
+    "Action": "ssm:GetParameter",
+    "Resource": [
+      "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/enterprise-analyst/prod/app",
+      "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/enterprise-analyst/prod/pgadmin",
+      "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/enterprise-analyst/prod/postgres",
+      "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/enterprise-analyst/prod/runtime"
+    ]
+  }]
+}
+```
+
+Attach this role to the EC2 instance using an instance profile. If you use a customer-managed KMS key for SecureString, grant this instance role `kms:Decrypt` on that key and constrain it to Systems Manager use. The default AWS-managed `aws/ssm` key is sufficient for a straightforward first deployment.
+
+## Secure Parameter Store configuration
+
+Create four **SecureString** parameters in Systems Manager Parameter Store. The values are JSON objects. Generate strong unique passwords and secrets locally; never paste real values into GitHub, this repository, or chat.
+
+| Parameter name | JSON keys |
+|---|---|
+| `/enterprise-analyst/prod/app` | `APP_DOMAIN`, `APP_ORIGIN`, `GROQ_API_KEY`, `LLM_MODEL`, `JWT_SECRET_KEY`, `SOURCE_KEY` |
+| `/enterprise-analyst/prod/pgadmin` | `POSTGRES_PASSWORD` |
+| `/enterprise-analyst/prod/postgres` | `BUSINESS_OWNER_PASSWORD`, `BUSINESS_READER_PASSWORD`, `AUTH_OWNER_PASSWORD` |
+| `/enterprise-analyst/prod/runtime` | `BUSINESS_READER_PASSWORD`, `AUTH_OWNER_PASSWORD` |
+
+Example *shape only* (use real values in the AWS console; do not use these placeholders as credentials):
+
+```json
+{
+  "APP_DOMAIN": "YOUR_DOMAIN",
+  "APP_ORIGIN": "https://YOUR_DOMAIN",
+  "GROQ_API_KEY": "YOUR_PROVIDER_KEY",
+  "LLM_MODEL": "openai/gpt-oss-20b",
+  "JWT_SECRET_KEY": "GENERATE_A_LONG_RANDOM_SECRET",
+  "SOURCE_KEY": "GENERATE_A_FERNET_KEY"
+}
+```
+
+The other three parameters contain only their respective keys from the table. The deployment script retrieves these parameters on the EC2 host using its instance role, writes owner-only environment files, and never prints their values. The API container receives only the auth-owner and read-only business-reader database credentials; PostgreSQL admin and business-owner credentials are not passed to the API.
+
+## GitHub repository configuration
+
+In repository **Settings → Environments**, create `production`:
+
+- Deployment branches: selected branches only → `main`.
+- Required reviewers: add your own authorized reviewer (or a trusted maintainer).
+- Prevent self-review if another reviewer is available.
+
+In **Settings → Secrets and variables → Actions → Variables**, add:
+
+| Variable | Value |
+|---|---|
+| `AWS_REGION` | Your selected AWS region, e.g. `ap-south-1` |
+| `AWS_DEPLOY_ROLE_ARN` | Full ARN of `GitHubActions-EnterpriseAnalyst-Deploy` |
+| `EC2_INSTANCE_ID` | The single EC2 instance ID |
+
+No AWS access-key secret is required. Do not create a GitHub secret for the Groq key; the app key stays in Parameter Store.
+
+## EC2 host bootstrap
+
+After creating the instance and attaching its role:
+
+1. Connect through Systems Manager Session Manager (not public SSH).
+2. Clone the repository or transfer the reviewed bootstrap script.
+3. Run:
+
+       sudo bash scripts/bootstrap-ec2.sh
+
+4. Verify the SSM agent is online in Systems Manager → Fleet Manager / Managed nodes.
+5. Verify the instance profile identity:
+
+       sudo -u analyst aws sts get-caller-identity
+
+6. Verify Docker and Compose:
+
+       sudo -u analyst docker version
+       sudo -u analyst docker compose version
+
+The script is intended for Ubuntu 24.04 LTS. It installs Docker, Compose, Git, jq, and AWS CLI, creates the unprivileged `analyst` account, and clones the repository. Do not add the `analyst` user to sudoers. The deployment is executed as this account through SSM.
+
+## Manual, exact-SHA production release
+
+1. Merge PR #5 only after its required `CI Quality Gate` is successful and review is complete.
+2. Record the full 40-character SHA of the reviewed `main` commit.
+3. Confirm the production environment, OIDC role, instance profile, EC2 ID, SSM parameters, DNS, and security group are configured.
+4. Open GitHub → Actions → **Enterprise AI Analyst CI** → Run workflow.
+5. Select branch `main`, enter the full approved SHA in `approval_sha`, and run the workflow.
+6. The workflow reruns the complete quality gate. The `production` environment then pauses for its required reviewer approval.
+7. After approval, GitHub OIDC assumes the deploy role and sends a command to the one EC2 instance through SSM.
+8. The EC2 script verifies that the requested SHA is still the current `origin/main`, retrieves SecureString parameters, checks Compose, builds and starts the release, waits for PostgreSQL/API/frontend health, and checks the public HTTPS origin.
+9. Confirm the workflow and SSM command both report success before declaring the release live.
+
+If a workflow run fails, inspect its job logs and the corresponding Systems Manager command output. Do not bypass the required environment reviewer or branch protection.
+
+## Backups, logs, and cost controls
+
+- Create a private S3 backup bucket in the same region with Block Public Access enabled, default encryption, versioning, and a lifecycle rule appropriate to your retention needs.
+- Grant the EC2 role only the required `s3:PutObject` / `s3:GetObject` / `s3:ListBucket` permissions for that bucket and prefix. Do not use a public bucket.
+- Before enabling scheduled backups, run and restore-test a PostgreSQL backup in a separate test database. ChromaDB requires a consistent application-aware backup; do not assume a raw live file copy is safe.
+- Configure CloudWatch Agent for memory and disk metrics; EC2 basic monitoring alone does not include guest memory/disk usage. Set alarms for CPU, status checks, memory, and disk.
+- Retain container logs with rotation; never publish logs containing prompts, credentials, or personal data.
+- Create an AWS Budget alert before provisioning. Review EC2, EBS, Elastic IP, S3, Parameter Store, data transfer, and CloudWatch costs. An allocated Elastic IP may incur charges when not attached to a running instance.
+- Do not choose an EC2 size until measuring the actual backend/frontend image sizes, peak RAM, CPU, and disk needs. The backend image includes CPU-only PyTorch and may be substantially larger than a typical API image.
+- Keep the existing NeuroRoute deployment and the historical Render/Streamlit deployment unchanged until the new service has passed acceptance and you explicitly approve any retirement.
+
+## Rollback
+
+Keep the previous approved SHA and persistent Docker volumes. To roll back, dispatch the previous SHA only after it is again the approved current `main` release candidate (or use a separately reviewed rollback procedure that explicitly permits a previously approved SHA). Never run `docker compose down -v`. Database schema changes must be backward-compatible or have a separately tested restore plan before rollback.
+
