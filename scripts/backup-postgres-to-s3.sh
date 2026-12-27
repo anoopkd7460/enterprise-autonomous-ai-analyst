@@ -18,6 +18,7 @@ fi
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
+source scripts/load-ec2-region.sh
 COMPOSE=(docker compose --env-file .env -f compose.aws.yml)
 TMP_DIR="$(mktemp -d)"
 chmod 700 "$TMP_DIR"
