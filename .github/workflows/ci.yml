@@ -476,7 +476,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          remote_command="sudo -u analyst -H bash -lc 'cd /opt/enterprise-autonomous-ai-analyst && ./scripts/deploy-aws.sh $GITHUB_SHA'"
+          remote_command="sudo -u analyst -H bash -lc 'cd /opt/enterprise-autonomous-ai-analyst && bash scripts/deploy-aws.sh $GITHUB_SHA'"
           parameters="$(jq -n --arg command "$remote_command" '{commands: [$command]}')"
           command_id="$(aws ssm send-command \
             --instance-ids "$EC2_INSTANCE_ID" \
