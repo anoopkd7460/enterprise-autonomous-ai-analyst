@@ -45,19 +45,14 @@ fetch_parameter() {
     --output text > "$destination"
 }
 
+git checkout --detach "$APPROVED_SHA"
+
 fetch_parameter app "$TMP_DIR/app.json"
 fetch_parameter pgadmin "$TMP_DIR/pgadmin.json"
 fetch_parameter postgres "$TMP_DIR/postgres.json"
 fetch_parameter runtime "$TMP_DIR/runtime.json"
 
-python3 scripts/render-aws-secrets.py \
-  "$TMP_DIR/app.json" "$TMP_DIR/pgadmin.json" \
-  "$TMP_DIR/postgres.json" "$TMP_DIR/runtime.json"
-
-git checkout --detach "$APPROVED_SHA"
-
-# The helper is versioned with the approved SHA. Re-render from that exact
-# release after checkout, using the already retrieved, permission-restricted JSON.
+# Render only with the helper from the exact approved release.
 python3 scripts/render-aws-secrets.py \
   "$TMP_DIR/app.json" "$TMP_DIR/pgadmin.json" \
   "$TMP_DIR/postgres.json" "$TMP_DIR/runtime.json"
