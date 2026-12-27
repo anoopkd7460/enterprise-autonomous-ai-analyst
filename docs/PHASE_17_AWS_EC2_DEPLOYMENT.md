@@ -365,19 +365,19 @@ Add this inline policy to the EC2 instance role only after creating your private
       "Effect": "Allow",
       "Action": "s3:ListBucket",
       "Resource": "arn:aws:s3:::BUCKET_NAME",
-      "Condition": {"StringLike": {"s3:prefix": ["enterprise-analyst/postgres/*"]}}
+      "Condition": {"StringLike": {"s3:prefix": ["enterprise-analyst/*"]}}
     },
     {
       "Sid": "ReadAndWriteOnlyAnalystBackups",
       "Effect": "Allow",
       "Action": ["s3:PutObject", "s3:GetObject"],
-      "Resource": "arn:aws:s3:::BUCKET_NAME/enterprise-analyst/postgres/*"
+      "Resource": "arn:aws:s3:::BUCKET_NAME/enterprise-analyst/*"
     }
   ]
 }
 ```
 
-The `scripts/backup-postgres-to-s3.sh BUCKET_NAME` helper exports the two PostgreSQL databases to a temporary owner-only directory and uploads encrypted objects using SSE-S3. It does not back up ChromaDB. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
+The `scripts/backup-all-to-s3.sh BUCKET_NAME` helper exports both PostgreSQL databases and takes a consistent ChromaDB volume snapshot. The ChromaDB step briefly stops the API to avoid copying a live database and automatically attempts to restart it. Both backups are uploaded with SSE-S3 from owner-only temporary storage. Keep S3 Block Public Access enabled and use bucket versioning and lifecycle retention.
 
 To schedule the database backup daily at 02:30 UTC after validating the manual backup and restore rehearsal:
 
@@ -390,7 +390,7 @@ To schedule the database backup daily at 02:30 UTC after validating the manual b
     sudo systemctl daemon-reload
     sudo systemctl enable --now enterprise-analyst-backup.timer
 
-Check the first run with `systemctl start enterprise-analyst-backup.service` and `journalctl -u enterprise-analyst-backup.service`. The timer backs up PostgreSQL only; ChromaDB still needs a separately tested snapshot/backup procedure.
+Check the first run with `systemctl start enterprise-analyst-backup.service` and `journalctl -u enterprise-analyst-backup.service`. The timer backs up PostgreSQL and ChromaDB. The ChromaDB snapshot briefly interrupts API requests; choose a low-traffic backup window and verify the API is healthy after the run.
 
 For a restore rehearsal, download one dump to a protected temporary location, create an isolated test database, and restore into that database (never overwrite the production database during the rehearsal):
 
