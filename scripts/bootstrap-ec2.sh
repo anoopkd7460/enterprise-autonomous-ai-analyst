@@ -23,9 +23,17 @@ REPOSITORY_URL="https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-  ca-certificates curl git jq awscli docker.io docker-compose-v2
+  ca-certificates curl git jq awscli docker.io docker-compose-v2 nginx snapd
 
-systemctl enable --now docker
+systemctl enable --now docker nginx
+
+# Recent Certbot is required for Let's Encrypt IP-address short-lived certificates.
+snap install core
+snap refresh core
+snap install --classic certbot
+ln -sf /snap/bin/certbot /usr/local/bin/certbot
+install -d -m 0755 /var/www/letsencrypt/.well-known/acme-challenge
+chown -R www-data:www-data /var/www/letsencrypt
 
 if ! id "$APP_USER" >/dev/null 2>&1; then
   useradd --create-home --shell /bin/bash "$APP_USER"
