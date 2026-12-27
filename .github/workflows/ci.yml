@@ -318,8 +318,8 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-validation-only
           E2E_POSTGRES_PASSWORD: ci-validation-only
-          APP_PUBLIC_IP: 203.0.113.10
-          APP_ORIGIN: https://203.0.113.10
+          APP_PUBLIC_IP: 1.1.1.1
+          APP_ORIGIN: https://1.1.1.1
         run: |
           touch .env .env.postgres .env.pgadmin .env.runtime
 
@@ -349,7 +349,7 @@ jobs:
 
           root = Path.cwd()
           documents = [
-              {"APP_PUBLIC_IP":"203.0.113.10","APP_ORIGIN":"https://203.0.113.10",
+              {"APP_PUBLIC_IP":"1.1.1.1","APP_ORIGIN":"https://1.1.1.1",
                "GROQ_API_KEY":"ci-placeholder","LLM_MODEL":"openai/gpt-oss-20b",
                "JWT_SECRET_KEY":"ci-placeholder","SOURCE_KEY":"ci-placeholder"},
               {"POSTGRES_PASSWORD":"ci-placeholder"},
