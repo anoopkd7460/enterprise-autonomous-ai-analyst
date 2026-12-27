@@ -44,7 +44,6 @@ services:
       dockerfile: Dockerfile
     restart: "no"
     env_file:
-      - .env
       - .env.runtime
     environment:
       APP_ENV: production
