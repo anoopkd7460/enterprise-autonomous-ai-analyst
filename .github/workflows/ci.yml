@@ -345,7 +345,38 @@ jobs:
 
           bash -n scripts/deploy-aws.sh scripts/bootstrap-ec2.sh scripts/backup-postgres-to-s3.sh
           python -m py_compile scripts/render-aws-secrets.py
-          python -m pytest -q backend/tests/test_phase17_secret_renderer.py
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          root = Path.cwd()
+          documents = [
+              {"APP_DOMAIN":"analyst.example.com","APP_ORIGIN":"https://analyst.example.com",
+               "GROQ_API_KEY":"ci-placeholder","LLM_MODEL":"openai/gpt-oss-20b",
+               "JWT_SECRET_KEY":"ci-placeholder","SOURCE_KEY":"ci-placeholder"},
+              {"POSTGRES_PASSWORD":"ci-placeholder"},
+              {"BUSINESS_OWNER_PASSWORD":"ci-placeholder","BUSINESS_READER_PASSWORD":"ci-placeholder",
+               "AUTH_OWNER_PASSWORD":"ci-placeholder"},
+              {"BUSINESS_READER_PASSWORD":"ci-placeholder","AUTH_OWNER_PASSWORD":"ci-placeholder"},
+          ]
+          with tempfile.TemporaryDirectory() as directory:
+              temp = Path(directory)
+              inputs = []
+              for index, document in enumerate(documents):
+                  path = temp / f"input-{index}.json"
+                  path.write_text(json.dumps(document), encoding="utf-8")
+                  inputs.append(str(path))
+              subprocess.run([sys.executable, str(root / "scripts/render-aws-secrets.py"), *inputs],
+                             cwd=temp, check=True)
+              for name in (".env", ".env.pgadmin", ".env.postgres", ".env.runtime"):
+                  assert (temp / name).is_file()
+                  assert os.stat(temp / name).st_mode & 0o777 == 0o600
+          print("SSM secret renderer smoke test passed.")
+          PY
 
   quality-gate:
     name: CI Quality Gate
