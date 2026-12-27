@@ -52,9 +52,9 @@ Set APP_PUBLIC_IP to the new EC2 public IPv4 and APP_ORIGIN to exactly https://<
    The SHA must be the current origin/main commit. The script renders secrets, validates Compose, builds services, initializes databases idempotently, and waits for API/frontend health.
 5. Configure IP HTTPS as root:
 
-       sudo bash scripts/setup-ip-https.sh <EC2_PUBLIC_IP>
+       sudo env CERTBOT_EMAIL=<YOUR_EMAIL> bash scripts/setup-ip-https.sh <EC2_PUBLIC_IP>
 
-   This configures HTTP webroot challenge, requests a staging IP certificate, requests the production short-lived IP certificate, installs Nginx TLS proxy config, adds a renewal deploy hook, enables the Certbot timer, and runs certbot renew --dry-run.
+   This configures HTTP webroot challenge, requests an isolated staging IP certificate, requests the production short-lived IP certificate, installs Nginx TLS proxy config, adds a renewal deploy hook, enables the Certbot timer, and runs certbot renew --dry-run.
 6. Verify https://<EC2_PUBLIC_IP>, HTTP-to-HTTPS redirect, login, RBAC, SQL, RAG, analytics, and resource authorization.
 
 ## Routine manual release
