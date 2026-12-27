@@ -81,10 +81,14 @@ Never set `APP_ORIGIN` to an HTTP URL in production.
 
 ## Secrets
 
-Create host-only `.env` and `.env.postgres` files from the example templates.
-Set restrictive file permissions (owner read/write only). Generate independent
-random values for the PostgreSQL administrator, business owner, business reader,
-authentication owner, and JWT signing secret. Generate `SOURCE_KEY` using the
+Create four host-only files from the example templates: `.env`, `.env.postgres`,
+`.env.pgadmin`, and `.env.runtime`. Set restrictive file permissions (owner
+read/write only). Generate independent random values for the PostgreSQL
+administrator, business owner, business reader, authentication owner, and JWT
+signing secret. The PostgreSQL administrator secret is isolated in
+`.env.pgadmin`; the API receives only the auth-owner and read-only business-reader
+credentials from `.env.runtime`. The one-time database bootstrap service alone
+receives the business-owner credential from `.env.postgres. Generate `SOURCE_KEY` using the
 Fernet key generator supported by the installed cryptography package.
 
 Do not put secrets in Git, Docker build arguments, image layers, shell history,
@@ -101,7 +105,7 @@ The deployment sequence must be run from a reviewed commit SHA:
 2. Install Docker Engine and the Docker Compose plugin from trusted packages.
 3. Clone the repository at the exact approved commit SHA (never deploy a moving
    branch name).
-4. Create the two host-only environment files and validate permissions.
+4. Create the four host-only environment files and validate permissions.
 5. Validate Compose configuration before starting services:
    `docker compose --env-file .env -f compose.aws.yml config --quiet`.
 6. Build/pull the reviewed application images.
