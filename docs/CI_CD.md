@@ -35,6 +35,7 @@ Triggers:
 - Verify CPU-only PyTorch.
 - Compile Python source and test files.
 - Execute the existing Pytest suite.
+- Run the deterministic seven-case analyst benchmark and upload its JSON report.
 - Upload JUnit test reports.
 
 ### Frontend Quality and Tests
@@ -75,17 +76,7 @@ CI jobs succeed.
 
 ## Branch Protection
 
-On 2026-12-18 the GitHub branch API reported main as unprotected.
-The repository ruleset list was empty. The detailed protection API
-returned HTTP 403. No settings were changed. Configure
-the main branch to require:
-
-- Pull requests before merging.
-- Successful CI Quality Gate status.
-- Prevention of force pushes.
-- Prevention of branch deletion.
-
-Availability depends on repository settings and GitHub plan.
+On 2026-12-27 the GitHub branch API confirmed that main is protected and requires the `CI Quality Gate` status check for everyone. The branch protection response reported the required check as enabled. The integration could not read the detailed protection endpoint (HTTP 403), so additional controls such as required pull requests, force-push restrictions and deletion restrictions were not independently verified.
 
 ## Deployment Strategy
 
@@ -169,8 +160,7 @@ backend tests and the final CI Quality Gate succeeded.
 | Total | 1,520 | 0 | 0 |
 
 Pytest reported one AnyIO plugin deprecation warning about CallSpec2.
-The README's 1,573 total includes 53 separate Playwright cases. This CI
-run did not exercise browser E2E, live LLMs or production services.
+The README's 1,585 total includes 53 separate Playwright cases. The Phase 15 CI run did not exercise browser E2E, live LLMs or production services.
 
 ## Manual release approval
 
@@ -193,3 +183,8 @@ It creates no GitHub deployment and executes no application code. Phase 17
 must use the exact approved SHA and require a successful release-approval
 result in the same run. Never deploy on the overall CI conclusion alone
 because approval jobs are skipped during ordinary CI.
+
+
+## Phase 16 verification
+
+[Run 50333602963](https://github.com/anoopkd7460/enterprise-autonomous-ai-analyst/actions/runs/50333602963) on the integrated `main` branch passed all six required CI jobs. The backend suite passed 610 tests and the frontend suite passed 922 tests. The backend job also ran `python -m scripts.benchmark --output benchmark.json`: all seven scripted cases passed every applicable routing, SQL, retrieval, analytics and answer check (100% on this fixed fixture set). The `scripted-benchmark` JSON artifact was uploaded. This is a deterministic orchestration regression result, not a claim of 100% live LLM accuracy. The 53 browser E2E tests are a separate local verification result, not part of this CI run.

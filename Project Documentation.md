@@ -59,17 +59,19 @@ Application code and database privileges enforce security.
 | Phase 12 | Hybrid RAG |
 | Phase 13 | Authentication, authorization, frontend and containerization |
 | Phase 14 | Authorized PostgreSQL and MySQL business sources |
+| Phase 15 | GitHub Actions CI/CD, automated quality gates, Docker build validation and protected main branch |
+| Phase 16 | Scripted and optional live AI evaluation covering routing, SQL, retrieval, analytics, latency, token usage, cost and retry diagnostics |
+| Phase 17 | AWS EC2 deployment and production operations — pending |
 
 ## Verification
 
-1573 automated tests passed:
+1585 automated tests passed:
 
-- 598 backend tests.
+- 610 backend tests.
 - 922 frontend tests.
 - 53 browser E2E tests.
 
-The Phase 14 architecture is locally verified.
-Public deployment of the updated architecture remains unverified.
+The Phase 14 architecture is locally verified. Phase 15 is merged and its CI pipeline has passed the backend, frontend, Docker and Compose quality gates. Phase 16 is merged; its scripted evaluation is integrated into CI, while optional live-provider evaluation must be run separately and does not by itself establish production accuracy. Public cloud deployment remains unverified and is planned for Phase 17.
 
 ## Documentation
 
@@ -77,6 +79,8 @@ Public deployment of the updated architecture remains unverified.
 - [Architecture](docs/architecture.md)
 - [Technical Documentation](Documentation/Enterprise_Autonomous_AI_Analyst_Project_Documentation.md)
 - [Frontend Guide](frontend/README.md)
+- [CI/CD Guide](docs/CI_CD.md)
+- [AI Evaluation and Benchmarking](docs/EVALUATION.md)
 
 ## Author
 
