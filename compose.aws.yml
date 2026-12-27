@@ -4,9 +4,10 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    env_file:
+      - .env.pgadmin
     environment:
       POSTGRES_USER: analyst_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.postgres}
       POSTGRES_DB: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -43,7 +44,7 @@ services:
     restart: "no"
     env_file:
       - .env
-      - .env.postgres
+      - .env.runtime
     environment:
       APP_ENV: production
       AUTH_DB_HOST: postgres
