@@ -24,12 +24,15 @@ if [[ "$REMOTE_MAIN_SHA" != "$APPROVED_SHA" ]]; then
   exit 1
 fi
 
-if [[ ! -s .env || ! -s .env.postgres ]]; then
-  echo "Refusing deployment: host-only .env and .env.postgres files are required." >&2
-  exit 1
-fi
+required_env_files=(.env .env.postgres .env.pgadmin .env.runtime)
+for env_file in "${required_env_files[@]}"; do
+  if [[ ! -s "$env_file" ]]; then
+    echo "Refusing deployment: required host-only file $env_file is missing or empty." >&2
+    exit 1
+  fi
+done
 
-chmod 600 .env .env.postgres
+chmod 600 "${required_env_files[@]}"
 
 COMPOSE=(docker compose --env-file .env -f compose.aws.yml)
 "${COMPOSE[@]}" config --quiet
