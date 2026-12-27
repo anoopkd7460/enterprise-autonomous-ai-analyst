@@ -20,6 +20,7 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 command -v aws >/dev/null || { echo "AWS CLI is required." >&2; exit 1; }
 command -v docker >/dev/null || { echo "Docker is required." >&2; exit 1; }
+source scripts/load-ec2-region.sh
 
 git fetch --no-tags origin main
 REMOTE_MAIN_SHA="$(git rev-parse origin/main)"
