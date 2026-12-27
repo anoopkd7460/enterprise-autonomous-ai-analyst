@@ -109,7 +109,13 @@ The deployment sequence must be run from a reviewed commit SHA:
 2. Install Docker Engine and the Docker Compose plugin from trusted packages.
 3. Clone the repository at the exact approved commit SHA (never deploy a moving
    branch name).
-4. Create the four host-only environment files and validate permissions.
+4. Create the four host-only environment files and validate permissions:
+
+       cp .env.aws.example .env
+       cp .env.postgres.aws.example .env.postgres
+       cp .env.pgadmin.aws.example .env.pgadmin
+       cp .env.runtime.aws.example .env.runtime
+       chmod 600 .env .env.postgres .env.pgadmin .env.runtime
 5. Validate Compose configuration before starting services:
    `docker compose --env-file .env -f compose.aws.yml config --quiet`.
 6. Build/pull the reviewed application images.
