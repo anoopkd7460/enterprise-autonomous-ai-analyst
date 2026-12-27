@@ -15,4 +15,3 @@ ExecStart=/bin/bash -lc '/opt/enterprise-autonomous-ai-analyst/scripts/backup-al
 Nice=10
 IOSchedulingClass=best-effort
 NoNewPrivileges=true
-PrivateTmp=true
