@@ -49,11 +49,17 @@ def main() -> None:
     write_env(
         ".env",
         app,
-        {"APP_DOMAIN", "APP_ORIGIN", "GROQ_API_KEY", "LLM_MODEL", "JWT_SECRET_KEY", "SOURCE_KEY"},
+        {"APP_PUBLIC_IP", "APP_ORIGIN", "GROQ_API_KEY", "LLM_MODEL", "JWT_SECRET_KEY", "SOURCE_KEY"},
     )
-    domain = app["APP_DOMAIN"]
-    if app["APP_ORIGIN"] != f"https://{domain}":
-        raise ValueError("APP_ORIGIN must exactly equal https://APP_DOMAIN")
+    import ipaddress
+    try:
+        public_ip = ipaddress.ip_address(app["APP_PUBLIC_IP"])
+    except ValueError as exc:
+        raise ValueError("APP_PUBLIC_IP must be a valid IP address") from exc
+    if not public_ip.is_global:
+        raise ValueError("APP_PUBLIC_IP must be globally routable")
+    if app["APP_ORIGIN"] != f"https://{public_ip.compressed}":
+        raise ValueError("APP_ORIGIN must exactly equal https://APP_PUBLIC_IP")
     write_env(".env.pgadmin", pgadmin, {"POSTGRES_PASSWORD"})
     write_env(
         ".env.postgres",
